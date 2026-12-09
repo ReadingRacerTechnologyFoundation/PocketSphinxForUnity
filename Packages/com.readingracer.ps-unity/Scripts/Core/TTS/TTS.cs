@@ -28,8 +28,11 @@ namespace Rrtf
 		public static bool IsSpeaking { get; private set; }
 		public static bool IsMuted { get; set; }
 
+		public static bool IsLoggingTTS;
+
 		[Tooltip("Log TTS Msgs for debugging")]
-		public bool _isLoggingTTS = false;
+		[SerializeField]
+		private bool _isLoggingTTS = false;
 
 		private const string DONE_MSG = "DONE";
 		private const string BEGIN_MSG = "BEGIN";
@@ -69,7 +72,7 @@ namespace Rrtf
 
 		private IEnumerator fakeTTS(string s)
 		{
-			if(_isLoggingTTS)
+			if(IsLoggingTTS)
 			{
 				Debug.Log("TTS: " + s);
 			}
@@ -89,6 +92,7 @@ namespace Rrtf
 		{
 			IsSpeaking = false;
 			IsMuted = false;
+			IsLoggingTTS = _isLoggingTTS;
 
 
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -186,7 +190,7 @@ namespace Rrtf
 		/// <param name="isExplicitPronunciation">If set to <c>true</c> is explicit pronunciation.</param>
 		public static void Speak(string textToSpeak, bool isExplicitPronunciation = false)
 		{
-			if(tts._isLoggingTTS)
+			if(IsLoggingTTS)
 			{
 				Debug.Log("TTS raw: " + textToSpeak);
 			}
