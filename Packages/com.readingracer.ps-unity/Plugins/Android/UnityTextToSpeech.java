@@ -15,87 +15,138 @@
 package com.seashells.unitytts;
 
 import android.speech.tts.TextToSpeech;
-import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.TextToSpeech.OnInitListener;
+import android.speech.tts.UtteranceProgressListener;
 import android.util.Log;
 import com.unity3d.player.UnityPlayer;
-import java.util.HashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class UnityTextToSpeech extends UtteranceProgressListener implements OnInitListener {
     public static final String DONE_MSG = "DONE";
     public static final String BEGIN_MSG = "BEGIN";
-    private TextToSpeech tts;
-    private String gameObjectName;
-    private String OnFinishedMethodName;
-    private HashMap<String, String> map;
-    private boolean isInitialized;
-    private int skipCallbackCounter;
+    private static final String TAG = "UnityTextToSpeech";
 
-    public UnityTextToSpeech(String gameObjectName, String UnityMethodName) {
+    private TextToSpeech tts;
+    private final String gameObjectName;
+    private final String callbackMethodName;
+
+    private volatile boolean isInitialized = false;
+    private volatile boolean initFailed = false;
+
+    // Each phrase gets its own id. Only callbacks for the newest phrase reach Unity.
+    private final AtomicInteger utteranceCounter = new AtomicInteger(0);
+    private volatile String latestUtteranceId = null;
+
+    // Text requested before the engine finished starting up.
+    private String pendingText = null;
+    private Float pendingRate = null;
+
+    public UnityTextToSpeech(String gameObjectName, String unityMethodName) {
+        this.gameObjectName = gameObjectName;
+        this.callbackMethodName = unityMethodName;
         this.tts = new TextToSpeech(UnityPlayer.currentActivity, this);
         this.tts.setOnUtteranceProgressListener(this);
-        this.gameObjectName = gameObjectName;
-        this.OnFinishedMethodName = UnityMethodName;
-        this.isInitialized = false;
-        this.skipCallbackCounter = 0;
-        this.map = new HashMap();
     }
 
-    public void setSpeechRate(float rate) {
-        this.tts.setSpeechRate(rate);
+    public synchronized void setSpeechRate(float rate) {
+        if (tts == null) return;
+        if (isInitialized) tts.setSpeechRate(rate);
+        else pendingRate = rate;
     }
 
-    public void speak(String words) {
-        if(this.isInitialized) {
-            if(this.tts.isSpeaking()) {
-                this.skipCallbackCounter = 2;
-            }
+    public synchronized void speak(String words) {
+        if (tts == null || initFailed) {
+            // Unity has already set IsSpeaking = true, so always answer.
+            sendToUnity(DONE_MSG);
+            return;
+        }
+        if (!isInitialized) {
+            pendingText = words; // spoken in onInit
+            return;
+        }
+        speakNow(words);
+    }
 
-            this.map.put("utteranceId", words);
-            this.tts.speak(words, 0, this.map);
+    private void speakNow(String words) {
+        String id = "rr_" + utteranceCounter.incrementAndGet();
+        latestUtteranceId = id;
+        int result = tts.speak(words, TextToSpeech.QUEUE_FLUSH, null, id);
+        if (result != TextToSpeech.SUCCESS) {
+            Log.w(TAG, "speak() failed: " + result);
+            latestUtteranceId = null;
+            sendToUnity(DONE_MSG);
         }
     }
 
     public boolean isSpeaking() {
-        return !this.isInitialized?false:this.tts.isSpeaking();
+        return isInitialized && tts != null && tts.isSpeaking();
     }
 
-    public void onInit(int status) {
-        Log.i("UnityTextToSpeech", "UnityTextToSpeech.OnInit(): " + status);
-        this.isInitialized = true;
+    @Override
+    public synchronized void onInit(int status) {
+        Log.i(TAG, "onInit: " + status);
+        if (status != TextToSpeech.SUCCESS) {
+            initFailed = true;
+            if (pendingText != null) {
+                pendingText = null;
+                sendToUnity(DONE_MSG);
+            }
+            return;
+        }
+        isInitialized = true;
+        if (pendingRate != null) {
+            tts.setSpeechRate(pendingRate);
+            pendingRate = null;
+        }
+        if (pendingText != null) {
+            String text = pendingText;
+            pendingText = null;
+            speakNow(text);
+        }
     }
 
+    private boolean isLatest(String utteranceId) {
+        return utteranceId != null && utteranceId.equals(latestUtteranceId);
+    }
+
+    @Override
     public void onStart(String utteranceId) {
-        if(this.skipCallbackCounter > 0) {
-            --this.skipCallbackCounter;
-        } else {
-            UnityPlayer.UnitySendMessage(this.gameObjectName, this.OnFinishedMethodName, BEGIN_MSG);
-        }
+        if (isLatest(utteranceId)) sendToUnity(BEGIN_MSG);
     }
 
+    @Override
     public void onDone(String utteranceId) {
-        if(this.skipCallbackCounter > 0) {
-            --this.skipCallbackCounter;
-        } else {
-            UnityPlayer.UnitySendMessage(this.gameObjectName, this.OnFinishedMethodName, DONE_MSG);
-        }
+        if (isLatest(utteranceId)) sendToUnity(DONE_MSG);
     }
 
-    /** @deprecated */
+    // Android 6+ calls this, not onDone, when a phrase is cut off or stopped.
+    @Override
+    public void onStop(String utteranceId, boolean interrupted) {
+        if (isLatest(utteranceId)) sendToUnity(DONE_MSG);
+    }
+
     @Deprecated
+    @Override
     public void onError(String utteranceId) {
-        if(this.skipCallbackCounter > 0) {
-            --this.skipCallbackCounter;
-        } else {
-            UnityPlayer.UnitySendMessage(this.gameObjectName, this.OnFinishedMethodName, DONE_MSG);
-        }
+        if (isLatest(utteranceId)) sendToUnity(DONE_MSG);
     }
 
-    public void releaseTTS() {
-        if(this.tts != null) {
-            this.tts.stop();
-            this.tts.shutdown();
-            this.tts = null;
+    @Override
+    public void onError(String utteranceId, int errorCode) {
+        Log.w(TAG, "onError " + utteranceId + " code " + errorCode);
+        if (isLatest(utteranceId)) sendToUnity(DONE_MSG);
+    }
+
+    private void sendToUnity(String msg) {
+        UnityPlayer.UnitySendMessage(gameObjectName, callbackMethodName, msg);
+    }
+
+    public synchronized void releaseTTS() {
+        if (tts != null) {
+            latestUtteranceId = null;
+            tts.stop();
+            tts.shutdown();
+            tts = null;
         }
     }
 }
