@@ -12,11 +12,29 @@
  * including PocketSphinx and SphinxBase, which are licensed separately.
  * See THIRD_PARTY_LICENSES.txt for details.
  */
+// Which TTS implementation this file compiles. Exactly one (or none) is defined.
+//  TTS_ANDROID - Android device: UnityTextToSpeech.java through AndroidJavaObject
+//  TTS_IOS     - iOS device: ttsViewController.mm (AVSpeechSynthesizer)
+//  TTS_MAC     - Mac Editor or Mac build: MacSpeechSynthesizer.cs (AVSpeechSynthesizer)
+//  TTS_WINDOWS - Windows Editor or Windows build: fake TTS that only logs and waits 0.5s
+#if UNITY_ANDROID && !UNITY_EDITOR
+#define TTS_ANDROID
+#elif UNITY_IOS && !UNITY_EDITOR
+#define TTS_IOS
+#elif UNITY_EDITOR_OSX || (UNITY_STANDALONE_OSX && !UNITY_EDITOR)
+#define TTS_MAC
+#elif UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
+#define TTS_WINDOWS
+#endif
 using UnityEngine;
-using System.Collections;
-using System.Runtime.InteropServices;
 using System;
 using System.Collections.Generic;
+#if TTS_WINDOWS
+using System.Collections;
+#endif
+#if TTS_IOS
+using System.Runtime.InteropServices;
+#endif
 
 namespace Rrtf
 {
@@ -42,7 +60,7 @@ namespace Rrtf
 		private static Dictionary<string, string> dict = null;
 		private const string DICTIONARY_PATH = "TTSDictionary";
 
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if TTS_ANDROID
 	private static AndroidJavaObject javaTTSObj;
 
 	private const float ANDROID_SPEECH_RATE = .8f;
@@ -51,7 +69,7 @@ namespace Rrtf
 	{
 		javaTTSObj.Call("setSpeechRate",speechRate);
 	}
-#elif UNITY_IPHONE && !UNITY_EDITOR
+#elif TTS_IOS
 	[DllImport("__Internal")]
 	private static extern void TextToSpeech(string text);
 	
@@ -65,9 +83,26 @@ namespace Rrtf
 	{
 		isTTSInitialized = false;
 	}
+#elif TTS_MAC
+		private const float MAC_SPEECH_RATE = 0.435f; //same rate iOS uses
+
+		//Update runs even when Time.timeScale is 0, so pausing the game does not freeze IsSpeaking
+		private void Update()
+		{
+			if (IsSpeaking && !MacSpeechSynthesizer.IsSpeaking)
+			{
+				IsSpeaking = false;
+			}
+		}
+
+		private void OnDestroy()
+		{
+			MacSpeechSynthesizer.Stop();
+			IsSpeaking = false;
+		}
 #endif
 
-#if UNITY_EDITOR
+#if TTS_WINDOWS
 		private static TTS tts;
 
 		private IEnumerator fakeTTS(string s)
@@ -95,24 +130,25 @@ namespace Rrtf
 			IsLoggingTTS = _isLoggingTTS;
 
 
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if TTS_ANDROID
 		javaTTSObj = new AndroidJavaObject("com.seashells.unitytts.UnityTextToSpeech",gameObject.name,
 		                                   UTTERANCE_STATE_CHANGED_METHOD_NAME);
 
 		SetSpeechRate(ANDROID_SPEECH_RATE);
-#elif UNITY_IPHONE && !UNITY_EDITOR
+#elif TTS_IOS
 		if(isTTSInitialized) return;
 		
 		initTTS(IOS_SPEECH_RATE,gameObject.name,UTTERANCE_STATE_CHANGED_METHOD_NAME);
 		
 		isTTSInitialized = true;
-#elif UNITY_EDITOR
+#elif TTS_MAC
+			MacSpeechSynthesizer.Rate = MAC_SPEECH_RATE;
+			MacSpeechSynthesizer.Init();
+#elif TTS_WINDOWS
 			tts = this;
 #endif
 
 			if (dict == null) loadPronunciationDictionary();
-
-
 		}
 
 		private void loadPronunciationDictionary()
@@ -120,7 +156,8 @@ namespace Rrtf
 			TextAsset textAsset = Resources.Load<TextAsset>(DICTIONARY_PATH);
 			if (textAsset == null)
 			{
-				Debug.LogError("TTS Pronunciation dictionary failed to load: Asset not found");
+				Debug.LogWarning($"TTS Pronunciation dictionary failed to load: add a Resources/{DICTIONARY_PATH}.txt file");
+				dict = new Dictionary<string, string>();
 				return;
 			}
 
@@ -203,14 +240,17 @@ namespace Rrtf
 				if (!string.IsNullOrEmpty(pronunciation))
 					textToSpeak = pronunciation;
 			}
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if TTS_ANDROID
 		textToSpeak = textToSpeak.ToLower();
 		TTS.IsSpeaking = true;
 		javaTTSObj.Call("speak",textToSpeak);
-#elif UNITY_IPHONE && !UNITY_EDITOR
+#elif TTS_IOS
 		TTS.IsSpeaking = true;
 		TextToSpeech(textToSpeak);
-#elif UNITY_EDITOR
+#elif TTS_MAC
+			MacSpeechSynthesizer.Speak(textToSpeak);
+			TTS.IsSpeaking = true;
+#elif TTS_WINDOWS
 			if (IsSpeaking) tts.StopCoroutine("fakeTTS");
 			//Debug.Log("fake tts: " + textToSpeak);
 			tts.StartCoroutine(tts.fakeTTS(textToSpeak));

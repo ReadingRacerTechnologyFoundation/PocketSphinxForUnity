@@ -13,13 +13,13 @@ public class TTSExample : MonoBehaviour
     public void SpeakNoLookupTable()
     {
         //will pass the entire string as is to TTS
-        TTS.Speak(_word.text, false);
+        TTS.Speak(_word.text, true);
     }
 
     public void SpeakWithLookupTable()
     {
         //will use the lookup table
-        TTS.Speak(_word.text, true);
+        TTS.Speak(_word.text, false);
     }
 
     public void UseSpeakSentence()
@@ -32,12 +32,12 @@ public class TTSExample : MonoBehaviour
     public void UseSpeakWithNoLookupOnSentence()
     {
         //this will pass the string directly to TTS
-        TTS.Speak(_sentence.text);
+        TTS.Speak(_sentence.text, true);
     }
 
     public void UseSpeakWithLookupOnSentence()
     {
         //this will pass the string directly to TTS
-        TTS.Speak(_sentence.text, true);
+        TTS.Speak(_sentence.text, false);
     }
 }
