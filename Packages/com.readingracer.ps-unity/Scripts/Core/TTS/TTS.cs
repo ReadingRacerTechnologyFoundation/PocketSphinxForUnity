@@ -16,7 +16,7 @@
 //  TTS_ANDROID - Android device: UnityTextToSpeech.java through AndroidJavaObject
 //  TTS_IOS     - iOS device: ttsViewController.mm (AVSpeechSynthesizer)
 //  TTS_MAC     - Mac Editor or Mac build: MacSpeechSynthesizer.cs (AVSpeechSynthesizer)
-//  TTS_WINDOWS - Windows Editor or Windows build: fake TTS that only logs and waits 0.5s
+//  TTS_WINDOWS - Windows Editor or Windows build: WindowsSpeechSynthesizer.cs (Windows.Media.SpeechSynthesis via RrtfTTS.dll)
 #if UNITY_ANDROID && !UNITY_EDITOR
 #define TTS_ANDROID
 #elif UNITY_IOS && !UNITY_EDITOR
@@ -29,9 +29,6 @@
 using UnityEngine;
 using System;
 using System.Collections.Generic;
-#if TTS_WINDOWS
-using System.Collections;
-#endif
 #if TTS_IOS
 using System.Runtime.InteropServices;
 #endif
@@ -100,27 +97,21 @@ namespace Rrtf
 			MacSpeechSynthesizer.Stop();
 			IsSpeaking = false;
 		}
-#endif
-
-#if TTS_WINDOWS
-		private static TTS tts;
-
-		private IEnumerator fakeTTS(string s)
+#elif TTS_WINDOWS
+		//Update runs even when Time.timeScale is 0, so pausing the game does not freeze IsSpeaking
+		private void Update()
 		{
-			if(IsLoggingTTS)
+			if (IsSpeaking && !WindowsSpeechSynthesizer.IsSpeaking)
 			{
-				Debug.Log("TTS: " + s);
+				IsSpeaking = false;
 			}
-			IsSpeaking = true;
-			float dt = 0;
-			while(dt < 0.5f)
-			{
-				dt += Time.unscaledDeltaTime;
-				yield return null;
-			}
-			IsSpeaking = false;
 		}
 
+		private void OnDestroy()
+		{
+			WindowsSpeechSynthesizer.Stop();
+			IsSpeaking = false;
+		}
 #endif
 		// Use this for initialization
 		void Awake()
@@ -145,7 +136,7 @@ namespace Rrtf
 			MacSpeechSynthesizer.Rate = MAC_SPEECH_RATE;
 			MacSpeechSynthesizer.Init();
 #elif TTS_WINDOWS
-			tts = this;
+			WindowsSpeechSynthesizer.Init();
 #endif
 
 			if (dict == null) loadPronunciationDictionary();
@@ -251,9 +242,8 @@ namespace Rrtf
 			MacSpeechSynthesizer.Speak(textToSpeak);
 			TTS.IsSpeaking = true;
 #elif TTS_WINDOWS
-			if (IsSpeaking) tts.StopCoroutine("fakeTTS");
-			//Debug.Log("fake tts: " + textToSpeak);
-			tts.StartCoroutine(tts.fakeTTS(textToSpeak));
+			WindowsSpeechSynthesizer.Speak(textToSpeak);
+			TTS.IsSpeaking = true;
 #endif
 		}
 
