@@ -208,7 +208,6 @@ namespace Rrtf
 				sb.Append(txt).Append(' ');
 			}
 
-			string temp = sb.ToString();
 			TTS.Speak(sb.ToString());
 		}
 
