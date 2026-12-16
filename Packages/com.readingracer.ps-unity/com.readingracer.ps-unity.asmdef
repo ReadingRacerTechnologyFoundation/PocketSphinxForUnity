@@ -9,10 +9,7 @@
         "Editor",
         "iOS",
         "macOSStandalone",
-        "WSA",
-        "VisionOS",
-        "WindowsStandalone64",
-        "GameCoreScarlett"
+        "WindowsStandalone64"
     ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
