@@ -161,13 +161,13 @@ namespace Rrtf
 				parts[0] = parts[0].ToUpper();//we only cap the word. the pronunciation is case dependent
 				if (string.IsNullOrEmpty(parts[1]))
 				{
-					Debug.LogError("Line: --" + line + "-- was either empty or contained no definition");
+					Debug.LogWarning("Line: --" + line + "-- was either empty or contained no definition");
 					continue;
 				}
 
 				if (dict.ContainsKey(parts[0]))
 				{
-					Debug.LogError("Pronunciation Dictionary contains multiple pronuncitians for --" + parts[0] + "-- skipping extra pronunciations");
+					Debug.LogWarning("Pronunciation Dictionary contains multiple pronuncitians for --" + parts[0] + "-- skipping extra pronunciations");
 					continue;
 				}
 
@@ -208,6 +208,7 @@ namespace Rrtf
 				sb.Append(txt).Append(' ');
 			}
 
+			string temp = sb.ToString();
 			TTS.Speak(sb.ToString());
 		}
 
