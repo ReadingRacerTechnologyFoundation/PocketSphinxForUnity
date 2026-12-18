@@ -59,6 +59,13 @@ namespace Rrtf
 
 		private static string _lastLoadedDictPath = string.Empty;
 
+		/// <summary>For tests: the Resources path Awake loads the dictionary from. Set it before Awake.</summary>
+		internal string DictionaryPath
+		{
+			get { return _dictionaryPath; }
+			set { _dictionaryPath = value; }
+		}
+
 #if TTS_ANDROID
 	private static AndroidJavaObject javaTTSObj;
 
@@ -143,61 +150,77 @@ namespace Rrtf
 			WindowsSpeechSynthesizer.Init();
 #endif
 
-			if (dict == null || _lastLoadedDictPath != _dictionaryPath) loadPronunciationDictionary();
+			if (dict == null || _lastLoadedDictPath != _dictionaryPath) LoadPronunciationDictionary(_dictionaryPath);
 		}
 
-		private void loadPronunciationDictionary()
+		/// <summary>
+		/// Loads the pronunciation dictionary from a TextAsset at resourcePath (relative to a Resources folder,
+		/// without the extension). An empty path loads an empty dictionary.
+		/// </summary>
+		internal static void LoadPronunciationDictionary(string resourcePath)
 		{
-			if(string.IsNullOrEmpty(_dictionaryPath))
+			resourcePath = resourcePath ?? string.Empty;
+			_lastLoadedDictPath = resourcePath;
+
+			if (resourcePath.Length == 0)
 			{
 				dict = new Dictionary<string, string>();
-				_lastLoadedDictPath = _dictionaryPath;
 				return;
 			}
-			TextAsset textAsset = Resources.Load<TextAsset>(_dictionaryPath);
-			
+
+			TextAsset textAsset = Resources.Load<TextAsset>(resourcePath);
 			if (textAsset == null)
 			{
-				Debug.LogWarning($"TTS Pronunciation dictionary failed to load: add a Resources/{_dictionaryPath}.txt file");
+				Debug.LogWarning($"TTS Pronunciation dictionary failed to load: add a Resources/{resourcePath}.txt file");
 				dict = new Dictionary<string, string>();
-				_lastLoadedDictPath = _dictionaryPath;
 				return;
 			}
 
-			string[] lines = textAsset.text.Split(new string[] { "\n" }, StringSplitOptions.RemoveEmptyEntries);
-			dict = new Dictionary<string, string>(lines.Length);
+			dict = ParsePronunciationDictionary(textAsset.text);
+		}
 
-			foreach (string line in lines)
+		/// <summary>
+		/// Parses dictionary text: one "WORD pronunciation" entry per line. Words are uppercased; the
+		/// pronunciation keeps its case. Blank lines are skipped; malformed and duplicate lines are
+		/// skipped with a warning.
+		/// </summary>
+		internal static Dictionary<string, string> ParsePronunciationDictionary(string text)
+		{
+			string[] lines = (text ?? string.Empty).Split('\n');
+			var result = new Dictionary<string, string>(lines.Length);
+
+			foreach (string rawLine in lines)
 			{
-				string[] parts = line.Split(new char[0], 2);
-				parts[0] = parts[0].ToUpper();//we only cap the word. the pronunciation is case dependent
-				
+				string line = rawLine.Trim(); //also removes the \r of Windows line endings
+				if (line.Length == 0) continue;
+
+				string[] parts = line.Split((char[])null, 2);
 				if (parts.Length != 2)
 				{
-					Debug.LogWarning("Line: --" + line + "-- was either empty or contained no definition");
+					Debug.LogWarning("Line: --" + line + "-- contained no pronunciation");
 					continue;
 				}
 
-				string k = parts[0].Trim();
-				string v = parts[1].Trim();
-				
-				if(string.IsNullOrEmpty(k) || string.IsNullOrEmpty(v))
+				string word = parts[0].ToUpper(); //we only cap the word. the pronunciation is case dependent
+				string pronunciation = parts[1].Trim();
+
+				if (result.ContainsKey(word))
 				{
-					Debug.LogWarning("Pronounction dictionary contained an empty key or value on line: " + line);
+					Debug.LogWarning("Pronunciation Dictionary contains multiple pronunciations for --" + word + "-- skipping extra pronunciations");
 					continue;
 				}
 
-				if (dict.ContainsKey(k))
-				{
-					Debug.LogWarning("Pronunciation Dictionary contains multiple pronuncitians for --" + parts[0] + "-- skipping extra pronunciations");
-					continue;
-				}
-
-				dict.Add(k, v);//trim to get rid of line endings
-				//Debug.Log("ADD: -" + parts[0] + "-   as: -" + parts[1] + "-");
+				result.Add(word, pronunciation);
 			}
 
-			_lastLoadedDictPath = _dictionaryPath;
+			return result;
+		}
+
+		/// <summary>For tests: replaces the dictionary. null returns TTS to its state before any Awake.</summary>
+		internal static void SetDictionary(Dictionary<string, string> dictionary)
+		{
+			dict = dictionary;
+			_lastLoadedDictPath = string.Empty;
 		}
 
 		public static string GetPronuciation(string word)
@@ -219,7 +242,19 @@ namespace Rrtf
 		/// <param name="sentence">Sentence.</param>
 		public static void SpeakSentence(string sentence)
 		{
-			if (IsMuted || string.IsNullOrEmpty(sentence)) return;
+			string text = BuildSentence(sentence);
+			if (text == null) return;
+
+			TTS.Speak(text);
+		}
+
+		/// <summary>
+		/// The text SpeakSentence passes to Speak: each word replaced by its pronunciation, or lowercased.
+		/// Null if nothing should be spoken (muted or empty).
+		/// </summary>
+		internal static string BuildSentence(string sentence)
+		{
+			if (IsMuted || string.IsNullOrEmpty(sentence)) return null;
 
 			string[] words = Rrtf.BasicFSGRecognizer.TextToWords(sentence);
 			System.Text.StringBuilder sb = new System.Text.StringBuilder(sentence.Length);
@@ -234,7 +269,7 @@ namespace Rrtf
 				sb.Append(txt).Append(' ');
 			}
 
-			TTS.Speak(sb.ToString());
+			return sb.ToString();
 		}
 
 		/// <summary>
@@ -248,15 +283,8 @@ namespace Rrtf
 			{
 				Debug.Log("TTS raw: " + textToSpeak);
 			}
-			if (IsMuted || string.IsNullOrEmpty(textToSpeak)) return;
-			if (!isExplicitPronunciation)
-			{
-				textToSpeak = textToSpeak.ToLower();
-				string pronunciation;
-				dict.TryGetValue(textToSpeak.ToUpper(), out pronunciation);
-				if (!string.IsNullOrEmpty(pronunciation))
-					textToSpeak = pronunciation;
-			}
+			textToSpeak = BuildSpeech(textToSpeak, isExplicitPronunciation);
+			if (textToSpeak == null) return;
 #if TTS_ANDROID
 		textToSpeak = textToSpeak.ToLower();
 		TTS.IsSpeaking = true;
@@ -271,6 +299,20 @@ namespace Rrtf
 			WindowsSpeechSynthesizer.Speak(textToSpeak);
 			TTS.IsSpeaking = true;
 #endif
+		}
+
+		/// <summary>
+		/// The text Speak sends to the speech engine: the word's pronunciation if the dictionary has one,
+		/// otherwise the text lowercased; or the text unchanged if isExplicitPronunciation.
+		/// Null if nothing should be spoken (muted or empty).
+		/// </summary>
+		internal static string BuildSpeech(string textToSpeak, bool isExplicitPronunciation)
+		{
+			if (IsMuted || string.IsNullOrEmpty(textToSpeak)) return null;
+			if (isExplicitPronunciation) return textToSpeak;
+
+			string pronunciation = GetPronuciation(textToSpeak.ToUpper());
+			return string.IsNullOrEmpty(pronunciation) ? textToSpeak.ToLower() : pronunciation;
 		}
 
 		private void UtteranceStateChanged(string msg)
