@@ -51,16 +51,20 @@ namespace Rrtf
 
 		private const string DONE_MSG = "DONE";
 		private const string BEGIN_MSG = "BEGIN";
-		private const string UTTERANCE_STATE_CHANGED_METHOD_NAME = "UtteranceStateChanged";
-
 		//pronunciation dictionary
 		private static Dictionary<string, string> dict = null;
-		private const string DICTIONARY_PATH = "TTSDictionary";
+
+		[SerializeField, Tooltip("Resource Path to a pronounciation dictionary")]
+		private string _dictionaryPath = "";
+
+		private static string _lastLoadedDictPath = string.Empty;
 
 #if TTS_ANDROID
 	private static AndroidJavaObject javaTTSObj;
 
 	private const float ANDROID_SPEECH_RATE = .8f;
+	private const string UTTERANCE_STATE_CHANGED_METHOD_NAME = "UtteranceStateChanged";
+
 
 	private void SetSpeechRate(float speechRate)
 	{
@@ -139,16 +143,24 @@ namespace Rrtf
 			WindowsSpeechSynthesizer.Init();
 #endif
 
-			if (dict == null) loadPronunciationDictionary();
+			if (dict == null || _lastLoadedDictPath != _dictionaryPath) loadPronunciationDictionary();
 		}
 
 		private void loadPronunciationDictionary()
 		{
-			TextAsset textAsset = Resources.Load<TextAsset>(DICTIONARY_PATH);
+			if(string.IsNullOrEmpty(_dictionaryPath))
+			{
+				dict = new Dictionary<string, string>();
+				_lastLoadedDictPath = _dictionaryPath;
+				return;
+			}
+			TextAsset textAsset = Resources.Load<TextAsset>(_dictionaryPath);
+			
 			if (textAsset == null)
 			{
-				Debug.LogWarning($"TTS Pronunciation dictionary failed to load: add a Resources/{DICTIONARY_PATH}.txt file");
+				Debug.LogWarning($"TTS Pronunciation dictionary failed to load: add a Resources/{_dictionaryPath}.txt file");
 				dict = new Dictionary<string, string>();
+				_lastLoadedDictPath = _dictionaryPath;
 				return;
 			}
 
@@ -159,26 +171,40 @@ namespace Rrtf
 			{
 				string[] parts = line.Split(new char[0], 2);
 				parts[0] = parts[0].ToUpper();//we only cap the word. the pronunciation is case dependent
-				if (string.IsNullOrEmpty(parts[1]))
+				
+				if (parts.Length != 2)
 				{
 					Debug.LogWarning("Line: --" + line + "-- was either empty or contained no definition");
 					continue;
 				}
 
-				if (dict.ContainsKey(parts[0]))
+				string k = parts[0].Trim();
+				string v = parts[1].Trim();
+				
+				if(string.IsNullOrEmpty(k) || string.IsNullOrEmpty(v))
+				{
+					Debug.LogWarning("Pronounction dictionary contained an empty key or value on line: " + line);
+					continue;
+				}
+
+				if (dict.ContainsKey(k))
 				{
 					Debug.LogWarning("Pronunciation Dictionary contains multiple pronuncitians for --" + parts[0] + "-- skipping extra pronunciations");
 					continue;
 				}
 
-				dict.Add(parts[0], parts[1]);
+				dict.Add(k, v);//trim to get rid of line endings
 				//Debug.Log("ADD: -" + parts[0] + "-   as: -" + parts[1] + "-");
 			}
 
+			_lastLoadedDictPath = _dictionaryPath;
 		}
 
 		public static string GetPronuciation(string word)
 		{
+			if (dict == null)
+				throw new InvalidOperationException("TTS: a TTS component must Awake before TTS.GetPronuciation or TTS.Speak is called");
+
 			string output;
 			dict.TryGetValue(word, out output);
 
