@@ -114,9 +114,9 @@ namespace Rrtf.Sphinx.SphinxNative
          * @return Iterator over the next best hypothesis.
          */
         //ps_seg_t *ps_nbest_seg(ps_nbest_t *nbest);
-        public static ps_nbest_t ps_nbest_seg(ps_nbest_t nbest_T)
+        public static ps_seg_t ps_nbest_seg(ps_nbest_t nbest_T)
         {
-            return new ps_nbest_t(ps_nbest_seg((IntPtr)nbest_T));
+            return new ps_seg_t(ps_nbest_seg((IntPtr)nbest_T));
         }
 
         /**

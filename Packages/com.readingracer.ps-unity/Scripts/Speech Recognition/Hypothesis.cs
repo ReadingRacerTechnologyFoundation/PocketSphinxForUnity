@@ -51,18 +51,14 @@ namespace Rrtf.Sphinx
 			ArrivalTime = DateTime.Now;
 		}
 		
-		private const string LINE_BREAK = "\n";
-		private const string SPACED_LINE_BREAK = " " + LINE_BREAK + " ";
 		/// <summary>
 		/// Helper method to split FullHypothesis or newspeech into a string[]
 		/// </summary>
-		/// <param name="s">string you want to split</param>
-		/// <param name="removeLineBreaks"></param>
-		/// <returns></returns>
-		public static string[] SplitThisString(string s, bool removeLineBreaks = true)
+		/// <param name="s">string you want to split. Words are separated by any whitespace, including line breaks</param>
+		/// <returns>the words, with standalone hyphens (" - ") and empty entries removed</returns>
+		public static string[] SplitThisString(string s)
 		{
 			s = s.Replace(" - ", " ");
-			s = s.Replace(LINE_BREAK, removeLineBreaks ? " " : SPACED_LINE_BREAK);
 			return s.Split(new char[] { }, System.StringSplitOptions.RemoveEmptyEntries);
 		}
 	}

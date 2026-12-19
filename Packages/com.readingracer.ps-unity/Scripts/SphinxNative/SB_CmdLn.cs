@@ -147,7 +147,7 @@ namespace Rrtf.Sphinx.SphinxNative
         //long cmd_ln_int_r(cmd_ln_t *cmdln, char const *name);
         public static long cmd_ln_int_r(cmd_ln_t cmdln, string name)
         {
-            return cmd_ln_int_r((IntPtr)cmdln, name);
+            return NativeLongConverter.ToLong(cmd_ln_int_r((IntPtr)cmdln, name));
         }
 
         //double cmd_ln_float_r(cmd_ln_t *cmdln, char const *name);
@@ -188,7 +188,7 @@ namespace Rrtf.Sphinx.SphinxNative
 			string name,
 			int iv)
 		{
-			cmd_ln_set_int_r ((IntPtr)cmdln, name, iv);
+			cmd_ln_set_int_r ((IntPtr)cmdln, name, NativeLongConverter.ToNativeLong(iv));
 		}
 
 		/**
@@ -323,7 +323,7 @@ namespace Rrtf.Sphinx.SphinxNative
 		[DllImport("sphinxall",
 		           SetLastError = true,
 		           CallingConvention = CallingConvention.Cdecl)]
-		private extern static long cmd_ln_int_r(
+		private extern static IntPtr cmd_ln_int_r(
 			IntPtr cmdln,
 			[MarshalAs(UnmanagedType.LPStr)] string name);
 		
@@ -347,7 +347,7 @@ namespace Rrtf.Sphinx.SphinxNative
 		private extern static void cmd_ln_set_int_r(
 			IntPtr cmdln,
 			[MarshalAs(UnmanagedType.LPStr)] string name,
-			int iv);
+			IntPtr iv);
 		
 		[DllImport("sphinxall",
 		           CallingConvention = CallingConvention.Cdecl)]
@@ -442,7 +442,7 @@ namespace Rrtf.Sphinx.SphinxNative
             [DllImport("__Internal",
                 SetLastError = true,
                 CallingConvention = CallingConvention.Cdecl)]
-            private extern static long cmd_ln_int_r(
+            private extern static IntPtr cmd_ln_int_r(
                 IntPtr cmdln,
                 [MarshalAs(UnmanagedType.LPStr)] string name);
             
@@ -466,7 +466,7 @@ namespace Rrtf.Sphinx.SphinxNative
 			private extern static void cmd_ln_set_int_r(
 				IntPtr cmdln,
 				[MarshalAs(UnmanagedType.LPStr)] string name,
-				int iv);
+				IntPtr iv);
 			
 			[DllImport("__Internal",
 			           CallingConvention = CallingConvention.Cdecl)]
@@ -564,7 +564,7 @@ namespace Rrtf.Sphinx.SphinxNative
             [DllImport("sphinxbase.dll",
                 SetLastError = true,
                 CallingConvention = CallingConvention.Cdecl)]
-            private extern static long cmd_ln_int_r(
+            private extern static int cmd_ln_int_r(
                 IntPtr cmdln,
                 [MarshalAs(UnmanagedType.LPStr)] string name);
             
@@ -605,7 +605,7 @@ namespace Rrtf.Sphinx.SphinxNative
 				[MarshalAs(UnmanagedType.LPStr)] string name,
 				bool bv);
 
-            [DllImport("sphinxbase.dll",
+            [DllImport("EasyCallWrapper.dll",
 			           CallingConvention = CallingConvention.Cdecl)]
 			private extern static int cmd_ln_print_help_easy(
 				IntPtr cmdln,

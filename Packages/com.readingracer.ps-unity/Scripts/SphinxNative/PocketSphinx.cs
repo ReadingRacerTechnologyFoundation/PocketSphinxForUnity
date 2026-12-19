@@ -62,6 +62,7 @@ namespace Rrtf.Sphinx.SphinxNative
 {
 	class PocketSphinx
 	{
+
 		
 		public static arg_t ps_argugments()
 		{
@@ -212,12 +213,19 @@ namespace Rrtf.Sphinx.SphinxNative
 		                                String fdictfile,
 		                                String format)
 		{
-			if(!System.IO.File.Exists(dictfile) || !System.IO.File.Exists(fdictfile))
+			//fdictfile may be null: pocketsphinx then keeps the current filler dictionary
+			if(!System.IO.File.Exists(dictfile))
 			{
-				Debug.LogError("ps_load_dict failed: could not find file");
+				Debug.LogError("ps_load_dict failed: could not find dictionary " + dictfile);
 				return false;
 			}
-			
+
+			if(fdictfile != null && !System.IO.File.Exists(fdictfile))
+			{
+				Debug.LogError("ps_load_dict failed: could not find filler dictionary " + fdictfile);
+				return false;
+			}
+
 			return ps_load_dict((IntPtr)ps, dictfile, fdictfile, format) == 0;
 		}
 		
@@ -281,6 +289,8 @@ namespace Rrtf.Sphinx.SphinxNative
          *         allocated and must be freed by the user.
          */
 		//char *ps_lookup_word(ps_decoder_t *ps, const char *word);
+		//the returned string is allocated with ckd_calloc, so it is copied and then freed with ckd_free.
+		//do not free it with Marshal.FreeHGlobal: that is a different allocator (and on Windows a different heap)
 		public static String ps_lookup_word(
 			ps_decoder_t ps,
 			string word)
@@ -289,8 +299,15 @@ namespace Rrtf.Sphinx.SphinxNative
 			
 			if (returnWord == IntPtr.Zero)
 				return null;
-			else
+
+			try
+			{
 				return Marshal.PtrToStringAnsi(returnWord);
+			}
+			finally
+			{
+				ckd_free(returnWord);
+			}
 		}
 		
 		/**
@@ -307,13 +324,13 @@ namespace Rrtf.Sphinx.SphinxNative
          *                 to read until end-of-file.
          * @return Number of samples of audio.
          */
-		//int ps_decode_raw(ps_decoder_t *ps, FILE *rawfh, long maxsamps);
+		//long ps_decode_raw(ps_decoder_t *ps, FILE *rawfh, long maxsamps);
 		public static int ps_decode_raw(
 			ps_decoder_t ps,
 			FILE rawfh,
 			int maxsamps)
 		{
-			return ps_decode_raw((IntPtr)ps, (IntPtr)rawfh, maxsamps);
+			return (int)NativeLongConverter.ToLong(ps_decode_raw((IntPtr)ps, (IntPtr)rawfh, NativeLongConverter.ToNativeLong(maxsamps)));
 		}
 		
 		/**
@@ -339,13 +356,13 @@ namespace Rrtf.Sphinx.SphinxNative
 		public static int ps_decode_raw_easy( ps_decoder_t ps, string filePath,
 		                                     int maxsamps)
 		{
-			if(!System.IO.Directory.Exists(filePath))
+			if(!System.IO.File.Exists(filePath))
 			{
 				Debug.LogError("ps_decode_raw_easy failed.  Could not find " + filePath);
 				return -1;
 			}
 			
-			return ps_decode_raw_easy((IntPtr)ps, filePath, maxsamps);
+			return ps_decode_raw_easy((IntPtr)ps, filePath, NativeLongConverter.ToNativeLong(maxsamps));
 		}
 		
 		/**
@@ -568,15 +585,20 @@ namespace Rrtf.Sphinx.SphinxNative
 		private extern static IntPtr ps_lookup_word(
 			IntPtr ps,
 			[MarshalAs(UnmanagedType.LPStr)] string word);
+
+		//void ckd_free(void *ptr);  (sphinxbase)
+		[DllImport("sphinxall",
+		           CallingConvention = CallingConvention.Cdecl)]
+		private extern static void ckd_free(IntPtr ptr);
 		
-		//int ps_decode_raw(ps_decoder_t *ps, FILE *rawfh, long maxsamps);
+		//long ps_decode_raw(ps_decoder_t *ps, FILE *rawfh, long maxsamps);
 		[DllImport("sphinxall",
 		           CharSet=CharSet.Ansi,
 		           CallingConvention = CallingConvention.Cdecl)]
-		private extern static int ps_decode_raw(
+		private extern static IntPtr ps_decode_raw(
 			IntPtr ps,
 			IntPtr rawfh,
-			int maxsamps);
+			IntPtr maxsamps);
 		
 		//int ps_start_stream(ps_decoder_t *ps);
 		[DllImport("sphinxall",
@@ -590,7 +612,7 @@ namespace Rrtf.Sphinx.SphinxNative
 		private extern static int ps_decode_raw_easy(
 			IntPtr ps,
 			[MarshalAs(UnmanagedType.LPStr)] string rawfhDir,
-			int maxsamps);
+			IntPtr maxsamps);
 		
 		//int ps_start_utt(ps_decoder_t *ps);
 		[DllImport("sphinxall",
@@ -730,15 +752,20 @@ namespace Rrtf.Sphinx.SphinxNative
 		private extern static IntPtr ps_lookup_word(
 			IntPtr ps,
 			[MarshalAs(UnmanagedType.LPStr)] string word);
+
+		//void ckd_free(void *ptr);  (sphinxbase)
+		[DllImport("__Internal",
+		           CallingConvention = CallingConvention.Cdecl)]
+		private extern static void ckd_free(IntPtr ptr);
 		
-		//int ps_decode_raw(ps_decoder_t *ps, FILE *rawfh long maxsamps);
+		//long ps_decode_raw(ps_decoder_t *ps, FILE *rawfh, long maxsamps);
 		[DllImport("__Internal",
 		           CharSet=CharSet.Ansi,
 		           CallingConvention = CallingConvention.Cdecl)]
-		private extern static int ps_decode_raw(
+		private extern static IntPtr ps_decode_raw(
 			IntPtr ps,
 			IntPtr rawfh,
-			int maxsamps);
+			IntPtr maxsamps);
 		
 		//int ps_start_stream(ps_decoder_t *ps);
 		[DllImport("__Internal",
@@ -752,7 +779,7 @@ namespace Rrtf.Sphinx.SphinxNative
 		private extern static int ps_decode_raw_easy(
 			IntPtr ps,
 			[MarshalAs(UnmanagedType.LPStr)] string rawfhDir,
-			int maxsamps);
+			IntPtr maxsamps);
 		
 		//int ps_start_utt(ps_decoder_t *ps);
 		[DllImport("__Internal",
@@ -892,9 +919,14 @@ namespace Rrtf.Sphinx.SphinxNative
 		private extern static IntPtr ps_lookup_word(
 			IntPtr ps,
 			[MarshalAs(UnmanagedType.LPStr)] string word);
+
+		//void ckd_free(void *ptr);  (sphinxbase)
+		[DllImport("sphinxbase.dll",
+		           CallingConvention = CallingConvention.Cdecl)]
+		private extern static void ckd_free(IntPtr ptr);
 		
 		
-		//int ps_decode_raw(ps_decoder_t *ps, FILE *rawfh, long maxsamps);
+		//long ps_decode_raw(ps_decoder_t *ps, FILE *rawfh, long maxsamps);
 		[DllImport("pocketsphinx.dll",
 		           CharSet = CharSet.Ansi,
 		           CallingConvention = CallingConvention.Cdecl)]

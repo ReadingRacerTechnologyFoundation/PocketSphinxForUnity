@@ -131,7 +131,8 @@ namespace Rrtf.Sphinx
 				Debug.LogError("ERROR: Attempting to set a samplerate less than 1");
 				return;
 			}
-			SB_CmdLn.cmd_ln_set_int_r(currentConfig,"-samprate",rate);
+			//-samprate is a float option. Setting it as an int writes into the wrong part of sphinxbase's value union
+			SB_CmdLn.cmd_ln_set_float_r(currentConfig,"-samprate",rate);
 		}
 
 		/// <summary>
@@ -147,14 +148,11 @@ namespace Rrtf.Sphinx
 
 			string path = Application.persistentDataPath + "/" + folderName + "/";
 			if(!System.IO.Directory.Exists(path))
-			{
 				System.IO.Directory.CreateDirectory(path);
-				return;
-			}
 
 			Debug.Log("Writing raw to " + path);
 
-			SB_CmdLn.cmd_ln_set_str_r(currentConfig,"-rawlongdir",path);
+			SB_CmdLn.cmd_ln_set_str_r(currentConfig,"-rawlogdir",path);
 			#endif
 		}
 
@@ -170,11 +168,7 @@ namespace Rrtf.Sphinx
 			Debug.Log("ps setting up ps logs");
 			string path = Path.Combine(Application.persistentDataPath,"SphinxLogs");
 			if(!System.IO.Directory.Exists(path))
-			{
 				System.IO.Directory.CreateDirectory(path);
-				Debug.Log("early out");
-				return;
-			}
 
 			path = Path.Combine(path, $"Sphinx_{DateTime.Now:yyyyMMdd_HHmmss}.log");
 

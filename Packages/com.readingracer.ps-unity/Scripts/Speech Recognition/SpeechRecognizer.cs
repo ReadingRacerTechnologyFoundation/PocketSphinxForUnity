@@ -89,27 +89,43 @@ namespace Rrtf.Sphinx
 		protected SpeechConfig config;
 		protected readonly Decoder TheDecoder;
 
+		/// <summary>
+		/// Used by tests to check what was added to the dictionary
+		/// </summary>
+		internal Decoder DecoderForTesting => TheDecoder;
+
 		public const string WORKER_NAME = "RecognitionWorker";
 		/// <summary>
 		/// The worker which manages the DEFAULT microphone, decoding and executes events.
 		/// </summary>
 		private static RecognitionWorker worker;
 
+		/// <summary>
+		/// Tests set this to false so the worker never starts the mic. Audio then only comes from ProcessAudio.
+		/// Must be set before the worker's Start runs.
+		/// </summary>
+		internal static bool UseMicrophone = true;
+
 		// example thresholds
 //		private double highRMSLevel = 400.0; // tuned by hand 
 //		private double lowRMSLevel = 30.0; // relatively silent
 
+		/// <exception cref="ArgumentException">the config's sample rate is not MicController.SAMPLE_RATE</exception>
 		public SpeechRecognizer(SpeechConfig config)
 		{
+			//checked first so a bad config doesn't create a worker or a native decoder
+			if(config.GetSampleRate() != MicController.SAMPLE_RATE)
+				throw new ArgumentException(SampleRateError(config), nameof(config));
+
 			//added by Rod - 12/7/14
 			//fixing a bug caused by using the speechrecognizer in more than one scene. 
 			//the speechrecognizer would continue to hold a reference to a worker between scenes even though
 			//the worker was not instantiated in the new scene.
 			GameObject foundWorker = GameObject.Find(WORKER_NAME);
-			if(foundWorker == null || worker.GetComponent<RecognitionWorker>() == null)
-				SpeechRecognizer.worker = (new GameObject(WORKER_NAME)).AddComponent<RecognitionWorker>();
-			else
-				SpeechRecognizer.worker = foundWorker.GetComponent<RecognitionWorker>();
+			RecognitionWorker existing = foundWorker != null ? foundWorker.GetComponent<RecognitionWorker>() : null;
+			SpeechRecognizer.worker = existing != null
+				? existing
+				: (new GameObject(WORKER_NAME)).AddComponent<RecognitionWorker>();
 			
 
 			this.TheDecoder = new Decoder(config);
@@ -120,13 +136,6 @@ namespace Rrtf.Sphinx
 			this.CurrentSearch = string.Empty;
 			this.IsListening = false;
 
-			if(this.config.GetSampleRate() != MicController.SAMPLE_RATE)
-			{
-				Debug.LogError("Critical Error: SpeechConfig sampleRate must be set to: " 
-				               + this.config.GetSampleRate());
-				Application.Quit();
-			}
-
 			this.speechEvent = new RecognitionWorker.SpeechEvent(OnSpeechChanged);
 		}
 
@@ -134,7 +143,7 @@ namespace Rrtf.Sphinx
 		/// Reinitialize the recogizer to use the newConfig. resets ALL SEARCHES!
 		/// this will crash if you try to call a search that was set up before this.
 		/// </summary>
-		/// returns false if it fails or the recognizer was ON.
+		/// returns false if it fails, the recognizer was ON, or newConfig's sample rate is not MicController.SAMPLE_RATE.
 		/// <param name="newConfig">New config.</param>
 		public bool Reinitialize(SpeechConfig newConfig)
 		{
@@ -145,9 +154,8 @@ namespace Rrtf.Sphinx
 
 			if(newConfig.GetSampleRate() != MicController.SAMPLE_RATE)
 			{
-				Debug.LogError("Critical Error: SpeechConfig sampleRate must be set to: " 
-				               + this.config.GetSampleRate());
-				Application.Quit();
+				Debug.LogError("SpeechRecognizer Reinitialize - " + SampleRateError(newConfig));
+				return false;
 			}
 
 			this.config = newConfig;
@@ -157,24 +165,40 @@ namespace Rrtf.Sphinx
 			return isOk;
 		}
 
+		private static string SampleRateError(SpeechConfig config)
+		{
+			return "SpeechConfig sample rate must be " + MicController.SAMPLE_RATE
+			       + " (the mic's rate) but is " + config.GetSampleRate();
+		}
+
 		/// <summary>
-		/// Starts SpeechRecognizer
+		/// Starts SpeechRecognizer, making sure it is listening with searchName.
+		/// If it is already listening with searchName, nothing happens and the current utterance continues.
+		/// If it is listening with a different search, it stops (raising the final hypothesis) and starts with searchName.
 		/// </summary>
 		/// <param name="searchName">Search name.</param>
 		public void StartRecognizing(string searchName)
 		{
 			if(IsListening)
 			{
+				if(searchName == CurrentSearch)
+				{
+					Debug.Log("SpeechRecognizer StartRecognizing - already listening with " + searchName + ", ignored");
+					return;
+				}
+
+				Debug.Log("SpeechRecognizer StartRecognizing - switching search from " + CurrentSearch + " to " + searchName);
 				stopRecognizing();
-				Debug.Log ("SpeechRecognizer StartRecognizing - IsListening is true, calling stopRecognizing(false)"); 
-				return;
 			}
 
 			if(MicController.Instance != null){
 				MicController.Instance.ResetUtteranceRMSLevels();
 			}
 			
-			this.SetSearch(searchName);
+			//SetSearch logs why it failed. don't decode with whatever search was set before
+			if(!this.SetSearch(searchName))
+				return;
+
 			SpeechRecognizer.worker.BeginWork(this.speechEvent,TheDecoder);
 			IsListening = true;
 		}
@@ -312,7 +336,14 @@ namespace Rrtf.Sphinx
 				Debug.Log("SpeechRecognizer AddFSGModel - Attempting to add a search while listening. This is not allowed");
 				return false;
 			}
-			
+
+			//passing a null fsg_model_t to ps_set_fsg crashes natively
+			if(model == null || model.RawModel.IsNull())
+			{
+				Debug.LogError("SpeechRecognizer AddFSGModel - the FSG model is null. Was it created successfully?");
+				return false;
+			}
+
 			bool success = PS_Search.ps_set_fsg(rawDecoder,newSearchName,model.RawModel);
 			
 			if(!success) return false;
@@ -436,6 +467,17 @@ namespace Rrtf.Sphinx
 				SpeechChanged(this,e);
 		}
 
+		/// <summary>
+		/// Decodes audio for every listening recognizer exactly as if it came from the mic.
+		/// Used by tests to decode recordings. Samples must be 16khz 16 bit mono.
+		/// </summary>
+		/// <param name="samples">audio samples</param>
+		/// <param name="count">how many samples to use from the start of samples</param>
+		internal static void ProcessAudio(short[] samples, int count)
+		{
+			worker.ProcessSamples(samples, count);
+		}
+
 	
 		/**
 		 * DONT EVER TOUCH THIS WHILE UNITY IS RUNNING
@@ -462,16 +504,24 @@ namespace Rrtf.Sphinx
 				if(infoDict.Count == 0)
 					IsDecoding = false;
 
+				if (!UseMicrophone)
+					return;
+
 				if (MicController.Instance == null)
 					MicController.Init(CLIP_LENGTH);
 
 				MicController.Instance.OnNewAudioSamplesFound += UpdateDecoders;
 			}
 
+			void UpdateDecoders(MicController mc, EventArgs e)
+			{
+				ProcessSamples(mc.AudioSamples, mc.AudioSamplesSize);
+			}
+
 			/**
 			 * Main workhorse does the decoding and raises events based on those
 			 **/
-			void UpdateDecoders(MicController mc, EventArgs e)
+			internal void ProcessSamples(short[] samples, int count)
 			{
 
 				if(!IsDecoding)
@@ -484,7 +534,7 @@ namespace Rrtf.Sphinx
 
 				foreach(RecognizerInfo info in infos)
 				{
-					if (info.TheDecoder.ProcessPartialRawAudio(mc.AudioSamples, mc.AudioSamplesSize) < 0)
+					if (info.TheDecoder.ProcessPartialRawAudio(samples, count) < 0)
 						Debug.LogError("decoder processing error in " + gameObject.name);
 					
 					Hypothesis hyp = info.TheDecoder.GetPartialHypothesis();

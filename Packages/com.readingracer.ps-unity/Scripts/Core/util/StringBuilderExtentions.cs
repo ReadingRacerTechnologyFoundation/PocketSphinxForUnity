@@ -12,6 +12,7 @@
  * including PocketSphinx and SphinxBase, which are licensed separately.
  * See THIRD_PARTY_LICENSES.txt for details.
  */
+using System;
 using System.Text;
 
 namespace Rrtf
@@ -42,9 +43,13 @@ namespace Rrtf
         /// <param name="prob">probability</param>
         /// <param name="word">word for the state</param>
         /// <returns>The stringbuilder that was passed in</returns>
+        /// <remarks>
+        /// The probability is always written with a '.' decimal point. pocketsphinx parses it with atof
+        /// in the "C" locale, so a culture like de-DE ("0,5") would break the FSG.
+        /// </remarks>
         public static StringBuilder AddFSGTransition(this StringBuilder sb, int from, int to, double prob, string word)
         {
-            return sb.Append($"TRANSITION {from} {to} {prob} {word}\n");
+            return sb.Append(FormattableString.Invariant($"TRANSITION {from} {to} {prob} {word}\n"));
         }
     }
 }

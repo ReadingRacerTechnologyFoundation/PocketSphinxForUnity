@@ -66,11 +66,14 @@ namespace Rrtf
 			set { _dictionaryPath = value; }
 		}
 
+#if TTS_ANDROID || TTS_IOS
+	private const string UTTERANCE_STATE_CHANGED_METHOD_NAME = "UtteranceStateChanged";
+#endif
+
 #if TTS_ANDROID
 	private static AndroidJavaObject javaTTSObj;
 
 	private const float ANDROID_SPEECH_RATE = .8f;
-	private const string UTTERANCE_STATE_CHANGED_METHOD_NAME = "UtteranceStateChanged";
 
 
 	private void SetSpeechRate(float speechRate)

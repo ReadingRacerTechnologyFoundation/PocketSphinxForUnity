@@ -45,22 +45,35 @@ namespace Rrtf.Sphinx
 			RawModel = t;
 		}
 
+		/// <summary>
+		/// Reads an FSG from a file.
+		/// </summary>
+		/// <returns>the model, or null if pocketsphinx could not read it</returns>
 		public static FsgModel CreateFromFile(string modelPath, LogMath logmath, float lw)
 		{
 			fsg_model_t temp = SB_FsgModel.fsg_model_readfile(modelPath,logmath.RawLogMath, lw);
 
 			if(temp.IsNull())
 			{
-				Debug.LogError("Critical Error: creating FSG from file failed.");
-				Application.Quit();
+				Debug.LogError("Critical Error: creating FSG from file failed: " + modelPath);
+				return null;
 			}
 
 			return new FsgModel(temp);
 		}
 
-		public static FsgModel CreatefromString(string commands, 
+		/// <summary>
+		/// Builds an FSG in memory from the same text an FSG file holds.
+		/// </summary>
+		/// <returns>the model, or null if pocketsphinx could not build it</returns>
+		public static FsgModel CreatefromString(string commands,
 		                                        LogMath logmath, float lw)
 		{
+			//the line counting below and the native parser both need every line,
+			//including the last one (FSG_END), to end in \n
+			if(!commands.EndsWith("\n", StringComparison.Ordinal))
+				commands += "\n";
+
 			int lineCount = 0;
 			for(int i = 0; i < commands.Length;++i)
 				if(commands[i] == '\n') ++lineCount;
@@ -91,14 +104,13 @@ namespace Rrtf.Sphinx
 				++j;
 			}
 
-			Debug.Log("Commands:\n" + commands);
 			fsg_model_t model = SB_FsgModel.fsg_model_fromBuildStruct(fsg_builder_t.CreateBuilder(lineCount,perLine,commands),
 			                                                          logmath.RawLogMath, lw);
 
 			if(model.IsNull())
 			{
-				Debug.LogError("Critical Error: creating FSG from file failed.");
-				Application.Quit();
+				Debug.LogError("Critical Error: creating FSG from string failed.\n" + commands);
+				return null;
 			}
 
 			return new FsgModel(model);

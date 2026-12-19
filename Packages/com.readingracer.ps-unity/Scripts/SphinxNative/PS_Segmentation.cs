@@ -85,7 +85,7 @@ namespace Rrtf.Sphinx.SphinxNative
         //ps_seg_t *ps_seg_next(ps_seg_t *seg);
         public static ps_seg_t ps_seg_next(ps_seg_t seg)
         {
-            return new ps_seg_t((IntPtr)seg);
+            return new ps_seg_t(ps_seg_next((IntPtr)seg));
         }
 
         /**

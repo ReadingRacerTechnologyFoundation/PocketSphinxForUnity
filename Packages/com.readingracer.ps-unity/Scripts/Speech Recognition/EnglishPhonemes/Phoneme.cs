@@ -542,7 +542,7 @@ Translated to Java by Olivier Sarrat, olivier_sarrat@hotmail.com
 
 			if(number > 9999)
 			{
-				return new string[] { outputs[start].ToString() };
+				return new string[] { outputs[start - 1].Append(suffix).ToString() };   // the digit-by-digit reading
 			}
 			else if(number > 999)
 			{

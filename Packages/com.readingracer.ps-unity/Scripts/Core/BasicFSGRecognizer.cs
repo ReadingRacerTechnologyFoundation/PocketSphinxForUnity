@@ -95,14 +95,21 @@ namespace Rrtf
         /// <param name="startIndex">Word index to start listening to</param>
         /// <param name="forgivenessBalance">A 0-1 value. How easy it is to hear the next word, with 1 being the easiest</param>
         /// <param name="isCloze">By default, the expected word order is the order of the sentence. However, with cloze on, any word can be said in any order</param>
-        /// <returns>the list of sanitized words we are listening to</returns>
+        /// <returns>the list of sanitized words we are listening to, or null if the FSG could not be set
+        /// (including when the sentence has no words, like "" or "&amp;")</returns>
         public string[] ListenFor(string sentence, int lmModelWeight, int startIndex, double forgivenessBalance, bool isCloze)
         {
             //Debug.Log("forgiveness set: " + forgivenessBalance);
             if (IsListening)
                 this.stopRecognizing();
 
-            string[] searchWords = TextToWords(sentence);
+            string[] searchWords = sentence == null ? new string[0] : TextToWords(sentence);
+            if (searchWords.Length == 0)
+            {
+                Debug.LogError("ListenFor - the sentence has no words to listen for: \"" + sentence + "\"");
+                return null;
+            }
+
             lmModelWeight = Mathf.Clamp(lmModelWeight, MIN_LANGUAGE_MODEL_WEIGHT, MAX_LANGUAGE_MODEL_WEIGHT);
             startIndex = Mathf.Clamp(startIndex, 0, searchWords.Length - 1);
 
@@ -162,28 +169,22 @@ namespace Rrtf
             //remove periods and replace with space ONLY if its at the end of a sentence.
 
             string[] words = sentence.ToUpper().Split(new char[0], System.StringSplitOptions.RemoveEmptyEntries);
-            //System.Text.StringBuilder nToS = new System.Text.StringBuilder();
+            List<string> result = new List<string>(words.Length);
             for (int i = 0; i < words.Length; i++)
             {
-                string current = words[i];
-
-                //string ss = current;
                 //if we are removing hyphens then they have already been removed above
-                current = NON_ALPHA_NUMERIC_OR_HYPHEN.Replace(current, string.Empty);
+                string current = NON_ALPHA_NUMERIC_OR_HYPHEN.Replace(words[i], string.Empty);
 
                 //removing trailing or leading hyphens
-                if (current[0] == '-' || current[current.Length - 1] == '-')
+                if (current.Length > 0 && (current[0] == '-' || current[current.Length - 1] == '-'))
                     current = current.Replace("-", string.Empty);
 
-                //if(current.ToUpper() == "TWENTYFIVE") Debug.Log ("IT WAS: " + before);
-
-                if (string.IsNullOrEmpty(current))
-                    Debug.LogError("Parsed word changed to empty string: " + words[i]);
-
-                words[i] = current;
+                //tokens made only of symbols, like "&" or "—", are not words
+                if (current.Length > 0)
+                    result.Add(current);
             }
 
-            return words;
+            return result.ToArray();
         }
 
         /// <summary>
@@ -194,27 +195,7 @@ namespace Rrtf
         /// <param name="sentence">Sentence.</param>
         public static int GetWordCount(string sentence)
         {
-            sentence = sentence.Replace('.', ' ');
-            sentence = sentence.Replace('-', ' ');
-            sentence = JUNX_REMOVAL.Replace(sentence, string.Empty);
-
-            if (string.IsNullOrEmpty(sentence)) return 0;
-
-            int count = 1;
-            int i = 0;
-            while (char.IsWhiteSpace(sentence[i])) ++i;
-
-            for (; i < sentence.Length; i++)
-            {
-                if (char.IsWhiteSpace(sentence[i]))
-                {
-                    while (i < sentence.Length && char.IsWhiteSpace(sentence[i])) ++i;
-
-                    if (i < sentence.Length) ++count;
-                }
-            }
-
-            return count;
+            return string.IsNullOrWhiteSpace(sentence) ? 0 : TextToWords(sentence).Length;
         }
 
 
@@ -235,17 +216,6 @@ namespace Rrtf
         /// <param name="lmModelWeight">Lm model weight.</param>
         private bool setFSGforCloze(string searchName, string[] searchWords, int startIndex, int lmModelWeight, double forgivenessBalance)
         {
-            if (forgivenessBalance < 0.01)
-            {
-                forgivenessBalance = 0.01;
-            }
-            else if (forgivenessBalance > 0.99)
-            {
-                forgivenessBalance = 0.99;
-            }
-
-            //Debug.Log ("setFSGForCloze - forgivenessBalance is set to " + forgivenessBalance);
-
             HashSet<string> uniques = new HashSet<string>(searchWords);
 
             // ensure all sentence words in dictionary
@@ -259,6 +229,29 @@ namespace Rrtf
                                                    // but in the cloze word case let's not do this since cloze is working well. 2/9/2015 Greg
                 }
             }
+
+            string commands = BuildClozeFsg(searchWords, forgivenessBalance);
+            return this.AddFSGModel(CreateFsgModel(commands, "tempFSGcloze", lmModelWeight), searchName);
+        }
+
+        /// <summary>
+        /// Builds the text of the cloze FSG, where any of the words can be said in any order. Has no side effects.
+        /// </summary>
+        /// <param name="searchWords">Search words.</param>
+        /// <param name="forgivenessBalance">A 0-1 value. How easy it is to hear a word, with 1 being the easiest</param>
+        /// <returns>The FSG text</returns>
+        internal static string BuildClozeFsg(string[] searchWords, double forgivenessBalance)
+        {
+            if (forgivenessBalance < 0.01)
+            {
+                forgivenessBalance = 0.01;
+            }
+            else if (forgivenessBalance > 0.99)
+            {
+                forgivenessBalance = 0.99;
+            }
+
+            //Debug.Log ("setFSGForCloze - forgivenessBalance is set to " + forgivenessBalance);
 
             System.Text.StringBuilder commands = new System.Text.StringBuilder();
 
@@ -310,31 +303,32 @@ namespace Rrtf
             // done writing the fsg. fsg must end with a new line otherwise crash
             commands.AppendNewline("FSG_END");
 
-            FsgModel model;
-#if UNITY_EDITOR && PS_UNITY_USE_FSG_FILE
-            string fsgFileName = "tempFSGcloze";
-            if (System.IO.File.Exists(fsgFileName))
-                System.IO.File.Delete(fsgFileName);
-            System.IO.File.WriteAllLines(fsgFileName, commands.ToString().Split(new string[] { System.Environment.NewLine }, System.StringSplitOptions.None));
-            model = FsgModel.CreateFromFile(fsgFileName, logmath, lmModelWeight);
-#else
-			model = FsgModel.CreatefromString(commands.ToString(),logmath,lmModelWeight);
-#endif
-            return this.AddFSGModel(model, searchName);
+            return commands.ToString();
         }
 
 
         /// <summary>
-        /// Creates a START word by returning the phonemes used for the partial word
+        /// Meant to create a START_ word pronunciation: the phonemes up to and including the midpoint phoneme.
         /// </summary>
+        /// <remarks>
+        /// KNOWN BEHAVIOR (kept on purpose, recognition is tuned around it):
+        /// for a word with MIN_STARTWORD_PHONEMES or more phonemes this returns "START_WORD\tPH PH ..." rather than
+        /// just the phonemes (END_ dropped that prefix on 2016-03-01, START_ never did). "START_WORD" is not a phone, so
+        /// ps_add_word rejects it and no computed START_ word is ever added. The START_ words that do exist come from the
+        /// dictionary or from startWordPronunciationForNumber.
+        /// Returns string.Empty for short words and "EH L AH F" when the word is not in the dictionary, which
+        /// does not happen from EnsureWordsInDictionary because the word itself is added first.
+        /// </remarks>
         /// <param name="word">the word you want a start word for</param>
-        /// <returns>phonemes used for a start word</returns>
+        /// <returns>"START_WORD\t" followed by the phonemes of the first half of the word (see remarks)</returns>
         private string startWordCalculatePronunciation(string word)
         {
             string returnValue = "EH L AH F"; // default to START_ELEPHANT
                                               // return returnValue;//greg check this out before you use it
 
             String pronounciation = this.TheDecoder.LookUpWord(word);
+            // never runs: word is never null here. it was meant to be (pronounciation == null),
+            // a toPhoneme fallback for words not in the dictionary.
             if (word == null) pronounciation = Sphinx.EnglishPhonemes.Phoneme.toPhoneme(word)[0];
 
             if (pronounciation == null)
@@ -412,6 +406,10 @@ namespace Rrtf
         /// <summary>
         /// this is similar to start words but is used to find the end parts of a word for pronounciation like SAUR in DINOSAUR
         /// </summary>
+        /// <remarks>
+        /// Returns the phonemes after the midpoint phoneme, string.Empty for words with fewer than
+        /// MIN_STARTWORD_PHONEMES phonemes, and "F EH N T" when the word is not in the dictionary.
+        /// </remarks>
         /// <param name="word">the word you want an end word pronounciation</param>
         /// <returns>phonemes for the end of a word</returns>
         private string endWordCalculatePronunciation(string word)
@@ -420,6 +418,8 @@ namespace Rrtf
                                              // return returnValue;//greg check this out before you use it
 
             String pronounciation = this.TheDecoder.LookUpWord(word);
+            // never runs: word is never null here. it was meant to be (pronounciation == null),
+            // a toPhoneme fallback for words not in the dictionary.
             if (word == null) pronounciation = Sphinx.EnglishPhonemes.Phoneme.toPhoneme(word)[0];
 
             if (pronounciation == null)
@@ -454,7 +454,7 @@ namespace Rrtf
         // 2015-03-10 Greg refactor to use the arrays from Sphinx.English ... 
         // this helper method converts a Char into a uint
         // avoiding arithmetic on character ranges for better compatibility with unicode
-        private uint UIntForChar(Char inDigitChar)
+        private static uint UIntForChar(Char inDigitChar)
         {
             uint returnValue = 0;
             switch (inDigitChar)
@@ -495,8 +495,11 @@ namespace Rrtf
             return returnValue;
         }
 
-        private string startWordPronunciationForDate(Char inThousandsDigit, Char inHundredsDigit)
+        private static string startWordPronunciationForDate(Char inThousandsDigit, Char inHundredsDigit)
         {
+            // 0123, 0042: not a year, no partial reading. TENS[0] is the placeholder "ERROR", which ps_add_word rejects
+            if (inThousandsDigit == '0') return string.Empty;
+
             string returnValue = string.Empty;
 
             if (inThousandsDigit == '1')
@@ -514,13 +517,13 @@ namespace Rrtf
             return returnValue;
         }
 
-        private string startWordPronunciationForHundreds(Char inHundredsDigit)
+        private static string startWordPronunciationForHundreds(Char inHundredsDigit)
         {
             string returnValue = Sphinx.EnglishPhonemes.Numbers.UNITS[UIntForChar(inHundredsDigit)]; // 104
             return returnValue;
         }
 
-        private string startWordPronunciationForTens(Char inTensDigit)
+        private static string startWordPronunciationForTens(Char inTensDigit)
         {
             string returnValue = string.Empty;
             switch (inTensDigit)
@@ -536,7 +539,7 @@ namespace Rrtf
             return returnValue;
         }
 
-        private string startWordPronunciationForNumber(string originalWord)
+        internal static string startWordPronunciationForNumber(string originalWord)
         {
             // handle the following cases: one, two, three, four digit numbers
             string returnValue = string.Empty;
@@ -582,7 +585,7 @@ namespace Rrtf
         }
 
         // 2015-11-19 anti-words
-        char anticharacter(char inChar)
+        internal static char anticharacter(char inChar)
         {
             char returnValue = 'z';
             switch (inChar)
@@ -699,7 +702,7 @@ namespace Rrtf
         }
 
         // calculate the anti-word (cf. antimatter)
-        string calculateNonsenseWord(string inWord)
+        internal static string calculateNonsenseWord(string inWord)
         {
             string returnValue = "";
             for (int i = 0; i < inWord.Length; i++)
@@ -711,7 +714,7 @@ namespace Rrtf
         }
 
         // 2015-11-23 semi-words
-        char semicharacter(char inChar)
+        internal static char semicharacter(char inChar)
         {
             char returnValue = inChar;
             switch (inChar)
@@ -838,7 +841,7 @@ namespace Rrtf
         }
 
         // calculate the semi-word - similar to but different from the original word at each position
-        string calculateSemiWord(string inWord)
+        internal static string calculateSemiWord(string inWord)
         {
             string returnValue = "";
             for (int i = 0; i < inWord.Length; i++)
@@ -1119,7 +1122,48 @@ namespace Rrtf
         /// <param name="lmModelWeight">Lm model weight.</param>
         private bool setFSG(string searchName, string[] searchWords, int startIndex, int lmModelWeight, double forgivenessBalance)
         {
+            EnsureWordsInDictionary(searchWords);
 
+            string commands = BuildFsg(searchWords, startIndex, forgivenessBalance);
+
+            int adjusted_lmModelWeight = lmModelWeight;
+            if (InitModelPaths.AMChoice == InitModelPaths.ACCOUSTIC_MODELS.CHILD)
+            {
+                Debug.Log("adjusting language model weight for sentence reading case");
+                adjusted_lmModelWeight = 6;
+            }
+
+            return this.AddFSGModel(CreateFsgModel(commands, "tempFSG", adjusted_lmModelWeight), searchName);
+        }
+
+        /// <summary>
+        /// The one place that picks between the two FSG paths.
+        /// With PS_UNITY_USE_FSG_FILE defined, the editor writes the FSG to debugFileName and has sphinxbase read it back.
+        /// Otherwise the FSG is built in memory.
+        /// </summary>
+        /// <param name="commands">The FSG text</param>
+        /// <param name="debugFileName">The file to write when PS_UNITY_USE_FSG_FILE is defined</param>
+        /// <param name="lmWeight">Language model weight</param>
+        /// <returns>The FSG model</returns>
+        private FsgModel CreateFsgModel(string commands, string debugFileName, float lmWeight)
+        {
+#if UNITY_EDITOR && PS_UNITY_USE_FSG_FILE
+            if (System.IO.File.Exists(debugFileName))
+                System.IO.File.Delete(debugFileName);
+            System.IO.File.WriteAllText(debugFileName, commands); // the FSG text already uses \n line endings
+            return FsgModel.CreateFromFile(debugFileName, logmath, lmWeight);
+#else
+            return FsgModel.CreatefromString(commands, logmath, lmWeight);
+#endif
+        }
+
+        /// <summary>
+        /// Clamps forgivenessBalance to [0.01, 0.99] and maps it through renormedForgivenessArray
+        /// </summary>
+        /// <param name="forgivenessBalance">A 0-1 value. How easy it is to hear the next word, with 1 being the easiest</param>
+        /// <returns>the renormalized forgiveness balance</returns>
+        internal static double RenormalizeForgiveness(double forgivenessBalance)
+        {
             //hotfix by Rod 1/31/2015. setting the forgiveness to 0 causes a crash due to failing to create the fsg
             //ERROR: "fsg_model.c", line 672: Line[20]: transition spec malformed; Expecting float as transition probability
             // if(forgivenessBalance < .15) forgivenessBalance = .15;
@@ -1142,6 +1186,15 @@ namespace Rrtf
                 //Debug.Log ("forgivenessBalance of " + originalForgivenessBalance.ToString() + "renormed using base10 to " + forgivenessBalance.ToString ());
             }
 
+            return forgivenessBalance;
+        }
+
+        /// <summary>
+        /// Adds every word, distractor, START_ and END_ word the FSG may use to the decoder's dictionary
+        /// </summary>
+        /// <param name="searchWords">Search words.</param>
+        private void EnsureWordsInDictionary(string[] searchWords)
+        {
             HashSet<string> uniques = new HashSet<string>(searchWords);
 
             // ensure all sentence words in dictionary
@@ -1213,6 +1266,10 @@ namespace Rrtf
                 if (this.TheDecoder.LookUpWord(endWordWord) == null)
                 {
                     //Debug.Log ("END_word not in dic " + "'" + endWordWord + "'");
+                    // INTENTIONAL: numbers use the START_ pronunciation for END_ too (END_1999 = "nineteen", not "ninety-nine").
+                    // BuildFsg gives START_ and END_ arcs half of PrTruncate each, so this gives the start of a number
+                    // the full truncation probability. Reading only the end of a number is not modeled.
+                    // Two-digit numbers never use END_ (BuildFsg needs more than 2 characters).
                     string endNumberPron = startWordPronunciationForNumber(word);
                     if (!string.IsNullOrEmpty(endNumberPron))
                     {
@@ -1250,8 +1307,34 @@ namespace Rrtf
                     }
                 }
             }
+        }
 
+        /// <summary>
+        /// Builds the text of the sentence reading FSG, using this recognizer's dictionary
+        /// to decide which START_ and END_ transitions are added. Has no side effects.
+        /// </summary>
+        /// <param name="searchWords">Search words.</param>
+        /// <param name="startIndex">Start index of the words in searchWords</param>
+        /// <param name="forgivenessBalance">A 0-1 value. How easy it is to hear the next word, with 1 being the easiest</param>
+        /// <returns>The FSG text</returns>
+        private string BuildFsg(string[] searchWords, int startIndex, double forgivenessBalance)
+        {
+            return BuildFsg(searchWords, startIndex, forgivenessBalance, word => this.TheDecoder.LookUpWord(word) != null);
+        }
 
+        /// <summary>
+        /// Builds the text of the sentence reading FSG. Has no side effects.
+        /// FOR TESTS. Recognizer code should call the overload without hasWord, which always asks this recognizer's decoder.
+        /// </summary>
+        /// <param name="searchWords">Search words.</param>
+        /// <param name="startIndex">Start index of the words in searchWords</param>
+        /// <param name="forgivenessBalance">A 0-1 value. How easy it is to hear the next word, with 1 being the easiest</param>
+        /// <param name="hasWord">returns true if the decoder's dictionary has the word. Decides if START_ and END_ transitions are added.
+        /// Must agree with the decoder that will use the FSG, or the FSG will name words the decoder doesn't have.</param>
+        /// <returns>The FSG text</returns>
+        internal static string BuildFsg(string[] searchWords, int startIndex, double forgivenessBalance, Func<string, bool> hasWord)
+        {
+            forgivenessBalance = RenormalizeForgiveness(forgivenessBalance);
 
             System.Text.StringBuilder commands = new System.Text.StringBuilder();
 
@@ -1382,7 +1465,7 @@ namespace Rrtf
                 // truncations not yet implemented for words not in dictionary
                 // 01-14-2016 based on the debug statements below, the START_ words are already limited to longer words.
                 //   thus the issues we are seeing with IF and IN must be due to something else. perhaps one of the garbage word distractors sounds too much like IF, IN, IS
-                if (this.TheDecoder.LookUpWord(startWord(searchWords[i])) != null)
+                if (hasWord(startWord(searchWords[i])))
                 {
                     // 2015-01-14 if the word is more than two letters long and not THE 
                     // 2016-03-03 change to : if word is more than one letter long and not THE
@@ -1407,7 +1490,7 @@ namespace Rrtf
                     //Debug.Log ("START_ word not in dictionary for " + searchWords[i]); 
                 }
 
-                if (this.TheDecoder.LookUpWord(endWord(searchWords[i])) != null)
+                if (hasWord(endWord(searchWords[i])))
                 {
                     // 2015-01-14 if the word is more than two letters long and not THE 
                     if ((searchWords[i].Length > 2) && (searchWords[i].ToUpper() != "THE"))
@@ -1492,25 +1575,7 @@ namespace Rrtf
             // done writing the fsg. fsg must end with a new line otherwise crash
             commands.AppendNewline("FSG_END");
 
-            FsgModel model;
-
-            int adjusted_lmModelWeight = lmModelWeight;
-            if (InitModelPaths.AMChoice == InitModelPaths.ACCOUSTIC_MODELS.CHILD)
-            {
-                Debug.Log("adjusting language model weight for sentence reading case");
-                adjusted_lmModelWeight = 6;
-            }
-#if UNITY_EDITOR && PS_UNITY_USE_FSG_FILE
-            string fsgFileName = "tempFSG";
-            if (System.IO.File.Exists(fsgFileName))
-                System.IO.File.Delete(fsgFileName);
-            System.IO.File.WriteAllLines(fsgFileName, commands.ToString().Split(new string[] { System.Environment.NewLine }, System.StringSplitOptions.None));
-            model = FsgModel.CreateFromFile(fsgFileName, logmath, adjusted_lmModelWeight);
-#else
-			model = FsgModel.CreatefromString(commands.ToString(),logmath,adjusted_lmModelWeight);
-#endif
-
-            return this.AddFSGModel(model, searchName);
+            return commands.ToString();
         }
 
         public static string startWord(string word)
