@@ -52,6 +52,7 @@ namespace Rrtf.Tests
 		[Test]
 		public void Canary_PrelinkCatchesAMissingEntryPoint()
 		{
+			IgnoreWhereThereIsNoPrelink();
 #if CANARY_WINDOWS || CANARY_SPHINXALL
 			Assert.Throws<EntryPointNotFoundException>(() => Marshal.Prelink(CanaryMethod),
 				"Marshal.Prelink doesn't look up entry points on this platform, so EveryEntryPoint_IsFoundInItsLibrary can't be trusted here");
@@ -63,6 +64,7 @@ namespace Rrtf.Tests
 		[Test]
 		public void EveryEntryPoint_IsFoundInItsLibrary()
 		{
+			IgnoreWhereThereIsNoPrelink();
 #if CANARY_WINDOWS || CANARY_SPHINXALL
 			try
 			{
@@ -91,6 +93,17 @@ namespace Rrtf.Tests
 			}
 
 			Assert.That(failures, Is.Empty, $"{failures.Count} of {natives.Count} native functions failed to bind:\n" + string.Join("\n", failures));
+		}
+
+		/// <summary>
+		/// IL2CPP doesn't implement Marshal.Prelink (it throws NotSupportedException), so the binding checks can only run under Mono.
+		/// The editor runs them against the same native libraries, so an IL2CPP player loses no coverage of the binaries.
+		/// </summary>
+		private static void IgnoreWhereThereIsNoPrelink()
+		{
+#if ENABLE_IL2CPP
+			Assert.Ignore("IL2CPP doesn't support Marshal.Prelink. Run these in the editor or a Mono player to check the native bindings.");
+#endif
 		}
 
 		/// <summary>

@@ -108,10 +108,15 @@ namespace Rrtf.Tests
 			Assert.That(words, Is.EqualTo(result.FinalWords), result.ToString());
 		}
 
+		/// <summary>
+		/// Uses a short phrase and recording: n-best first builds the lattice, and pocketsphinx's FSG lattice builder
+		/// (fsg_search_lattice) slows down sharply as the grammar and recording grow. The full barn sentence took minutes.
+		/// </summary>
 		[Test]
 		public void NBest_StartsWithAHypothesis()
 		{
-			RecognitionTestData.Recognize(_recognizer, "01_full_sentence.wav", BARN_SENTENCE);
+			// 06_start_index.wav is just "big red barn"
+			RecognitionTestData.Recognize(_recognizer, "06_start_index.wav", "Big red barn.");
 
 			ps_nbest_t nbest = PS_nbest.ps_nbest(Raw);
 			Assert.That(nbest.IsNull(), Is.False, "no n-best list");
