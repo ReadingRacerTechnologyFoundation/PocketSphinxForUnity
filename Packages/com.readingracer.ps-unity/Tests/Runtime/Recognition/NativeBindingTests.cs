@@ -1,3 +1,17 @@
+/*
+ * Copyright (c) 2026 Reading Racer Technology Foundation
+ *
+ * This file is part of ReadingRacerTechnologyFoundation/PocketSphinxForUnity
+ *
+ * SPDX-License-Identifier: LGPL-3.0-or-later
+ *
+ * This software is distributed without any warranty.
+ * See the LICENSE file in the project root for full terms.
+ *
+ * This source may contain or make use of third-party components,
+ * including PocketSphinx and SphinxBase, which are licensed separately.
+ * See THIRD_PARTY_LICENSES.txt for details.
+ */
 #if UNITY_EDITOR_WIN || (UNITY_STANDALONE_WIN && !UNITY_EDITOR)
 #define CANARY_WINDOWS
 #elif UNITY_EDITOR_OSX || (UNITY_STANDALONE_OSX && !UNITY_EDITOR) || (UNITY_ANDROID && !UNITY_EDITOR)
