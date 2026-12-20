@@ -3,13 +3,17 @@
   "version": "1.0.0",
   "displayName": "PocketSphinx For Unity",
   "description": "Fast speech recognition that doesn't require an internet connection using\nCarnegie Mellon's PocketSphinx. \nGet Samples via the samples tab in Unity Package Manager to learn how to use it or\ngo to the Samples folder if you have the package localized.\n Also include a multi-platform text to speech library",
-  "unity": "6000.1",
+  "unity": "6000.3",
+  "unityRelease": "17f1",
+  "dependencies": {
+    "com.unity.ugui": "2.0.0"
+  },
   "author": {
-    "name": "Reading Racer Technology foundation",
+    "name": "Reading Racer Technology Foundation",
     "url": "https://github.com/ReadingRacerTechnologyFoundation/PocketSphinxForUnity",
     "email": "seashells.edu@gmail.com"
   },
-  "license": "LGPL-3.0-or-later AND BSD-2-Clause",
+  "license": "BSD-2-Clause",
   "documentationUrl": "https://github.com/ReadingRacerTechnologyFoundation/PocketSphinxForUnity/blob/main/README.md",
   "licensesUrl": "https://github.com/ReadingRacerTechnologyFoundation/PocketSphinxForUnity/blob/main/LICENSE.txt",
   "samples": [

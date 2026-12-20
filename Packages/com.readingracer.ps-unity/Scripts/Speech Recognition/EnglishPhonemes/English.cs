@@ -3,7 +3,7 @@
  *
  * This file is part of ReadingRacerTechnologyFoundation/PocketSphinxForUnity
  *
- * SPDX-License-Identifier: LGPL-3.0-or-later
+ * SPDX-License-Identifier: BSD-2-Clause
  *
  * This software is distributed without any warranty.
  * See the LICENSE file in the project root for full terms.
@@ -18,9 +18,9 @@ using System;
 namespace Rrtf.Sphinx.EnglishPhonemes
 {
 	/// <summary>
-	/// A C# port of the classic rsynth english.c text-to-phoneme module, 
-	/// originally derived from the 1976 Naval Research Laboratory letter-to-sound framework 
-	/// and historically utilized across CMU-associated speech synthesis and dictionary-generation toolchains.
+	/// English letter-to-sound rules, ported to C# from Olivier Sarrat's Java translation
+	/// of John A. Wasser's public-domain C code (1985). The rules come from
+	/// Naval Research Laboratory Report 7948 (1976). See THIRD_PARTY_LICENSES.txt for details.
 	/// </summary>
 	public class English{
 		

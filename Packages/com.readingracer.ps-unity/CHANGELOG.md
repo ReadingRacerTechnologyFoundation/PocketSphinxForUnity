@@ -19,9 +19,13 @@ First public release.
 - Sample scenes for sentence recognition, random word recognition and text to speech, importable from the Samples tab of the Package Manager.
 - Edit mode and play mode tests, including recognition tests against recorded speech.
 
+### Changed
+
+- Relicensed from LGPL-3.0-or-later to BSD-2-Clause. Versions published before 1.0.0 remain under LGPL-3.0-or-later.
+
 ### Supported platforms
 
 - Windows (64-bit), macOS, Android (ARMv7 and ARM64) and iOS.
-- Unity 6000.1 or later.
+- Unity 6000.3.17f1 or later.
 
 [1.0.0]: https://github.com/ReadingRacerTechnologyFoundation/PocketSphinxForUnity/releases/tag/v1.0.0

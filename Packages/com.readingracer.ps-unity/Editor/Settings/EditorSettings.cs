@@ -3,7 +3,7 @@
  *
  * This file is part of ReadingRacerTechnologyFoundation/PocketSphinxForUnity
  *
- * SPDX-License-Identifier: LGPL-3.0-or-later
+ * SPDX-License-Identifier: BSD-2-Clause
  *
  * This software is distributed without any warranty.
  * See the LICENSE file in the project root for full terms.

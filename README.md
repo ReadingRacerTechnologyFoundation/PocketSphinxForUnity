@@ -41,13 +41,19 @@ form that can be used directly from Unity C# scripts.
 
 ## 🚀 Getting Started
 
-### Via the Unity Package Manager
+### Via the Unity Asset Store (recommended)
+1. Find **PocketSphinx For Unity** on the Unity Asset Store and add it to your assets.
+2. In your Unity project, open Window > Package Manager.
+3. Select **My Assets** in the list on the left.
+4. Select **PocketSphinx For Unity** and click **Install**.
+
+### Via a Git URL in the Unity Package Manager
 1. Open your Unity project and navigate to Window > Package Manager.
 2. Click the + (plus) icon in the top-left corner and select Add package from git URL....
 3. Paste the following URL, which uses the path query parameter to point directly to your subfolder:
 >https://github.com/ReadingRacerTechnologyFoundation/PocketSphinxForUnity.git?path=/Packages/com.readingracer.ps-unity
 
-### Or Pull the git repo
+### Or clone the git repo
 All Required files are found under Packages/com.readingracer.ps-unity
 **Make sure to update submodules**
 ```bash
@@ -96,20 +102,20 @@ Finite State Grammars:
 ---
 
 ### 🎬 Example Scenes
-⚠️ Note on Unity Package Manager (UPM): If you installed this package via a Git URL in the Package Manager, the source files are imported as Read-Only. To open, run, or modify the sample scenes, you must first import them into your local Assets folder.
+⚠️ Note on Unity Package Manager (UPM): If you installed this package from the Asset Store or a Git URL, the source files are imported as Read-Only. To open, run, or modify the sample scenes, you must first import them into your local Assets folder.
 
 How to Import Samples:
 Open Window > Package Manager in the Unity Editor.
 
-Select PocketSphinx for Unity from the package list.
+Select PocketSphinx For Unity from the package list.
 
 Expand the Samples drop-down section in the package details panel on the right.
 
-Click the Import button next to Demo Scenes and Configurations.
+Click the Import button next to Sample Scenes.
 
-Once imported, you can find the fully editable scenes and scripts inside your project's Assets/Samples/PocketSphinx for Unity/[Version]/ folder.
+Once imported, you can find the fully editable scenes and scripts inside your project's `Assets/Samples/PocketSphinx For Unity/[Version]/Sample Scenes/` folder.
 
-**Otherwise**, you can find the samples inside of Packages/PocketSphinx For Unity/Samples
+**Otherwise**, if you cloned the repository, you can find the samples inside of `Packages/com.readingracer.ps-unity/Samples`
 
 #### RecognizeSentence.scene
 
@@ -126,6 +132,16 @@ Demonstrates creating an FSG where:
 Words can be spoken in any order
 
 Useful for exploratory or free-form recognition tasks
+
+#### TTS.scene
+
+Demonstrates text to speech, where:
+
+A single word or a whole sentence is spoken aloud
+
+A pronunciation dictionary can control how words are spoken, or the text can be passed straight to the device's speech engine
+
+The sample dictionary is `Resources/tts_sample_dict.txt` inside the sample. Each line holds a word followed by its pronunciation.
 
 #### 🧠 Speech Recognition Models
 
@@ -146,7 +162,7 @@ depending on your application.
 
 ## 📄 Licensing & Attribution
 
-This project is licensed under the GNU LGPL v3 (or later).
+This project is licensed under the BSD 2-Clause License.
 See the LICENSE file for full terms.
 
 This project makes use of the following third-party components:
@@ -155,7 +171,7 @@ PocketSphinx — BSD-2-Clause License
 
 SphinxBase — BSD-2-Clause License
 
-Full attribution and license details are available in THIRD_PARTY_LICENSES.txt.
+Full attribution and license details are available in THIRD_PARTY_LICENSES.txt, or Third Party Notices.md inside the package.
 
 ## ⚖️ Disclaimer & Affiliation
 * No Affiliation: This project is not officially affiliated with, endorsed by, or sponsored by Carnegie Mellon University (CMU) or the CMU Sphinx development team.
@@ -172,6 +188,17 @@ or unintended behavior.
 
 Contributions are welcome, but this project is maintained on a best-effort basis.
 No guarantees are made regarding response time or feature acceptance.
+
+### 🔁 Duplicated Files
+
+Some files exist twice: once at the repository root for GitHub readers, and once inside the package folder so they ship with the package.
+**Updating one requires updating the other.**
+
+| Repository root | Package folder (`Packages/com.readingracer.ps-unity`) |
+|---|---|
+| `README.md` | `README.md` |
+| `LICENSE.txt` | `LICENSE.md` |
+| `THIRD_PARTY_LICENSES.txt` | `Third Party Notices.md` |
 
 # 🌐 Reading Racer Technology Foundation
 PocketSphinxForUnity was originally developed to support speech recognition features

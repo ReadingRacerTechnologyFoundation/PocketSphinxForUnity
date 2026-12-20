@@ -3,7 +3,7 @@
  *
  * This file is part of ReadingRacerTechnologyFoundation/PocketSphinxForUnity
  *
- * SPDX-License-Identifier: LGPL-3.0-or-later
+ * SPDX-License-Identifier: BSD-2-Clause
  *
  * This software is distributed without any warranty.
  * See the LICENSE file in the project root for full terms.
@@ -16,17 +16,17 @@ using System.Collections;
 using UnityEngine;
 using System.Collections.Generic;
 using System;
-using TMPro;
+using UnityEngine.UI;
 
 namespace Rrtf.Samples
 {
-    [RequireComponent(typeof(TMP_Dropdown))]
+    [RequireComponent(typeof(Dropdown))]
     public class MicDevicePicker : MonoBehaviour
     {
-        private TMP_Dropdown _dropdown = null;
+        private Dropdown _dropdown = null;
         void OnEnable()
         {
-            _dropdown ??= GetComponent<TMP_Dropdown>();
+            _dropdown ??= GetComponent<Dropdown>();
             _dropdown.onValueChanged.AddListener(OnNewOption);      
         }
 
