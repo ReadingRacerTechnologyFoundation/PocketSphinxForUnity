@@ -42,7 +42,7 @@ form that can be used directly from Unity C# scripts.
 ## 🚀 Getting Started
 
 ### Via the Unity Asset Store (recommended)
-1. Find **PocketSphinx For Unity** on the Unity Asset Store and add it to your assets.
+1. Open [PocketSphinx For Unity on the Unity Asset Store](https://assetstore.unity.com/packages/package/9959051) and add it to your assets.
 2. In your Unity project, open Window > Package Manager.
 3. Select **My Assets** in the list on the left.
 4. Select **PocketSphinx For Unity** and click **Install**.

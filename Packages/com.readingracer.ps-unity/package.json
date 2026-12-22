@@ -12,16 +12,15 @@
   },
   "author": {
     "name": "Reading Racer Technology Foundation",
-    "url": "https://github.com/ReadingRacerTechnologyFoundation/PocketSphinxForUnity",
-    "email": "seashells.edu@gmail.com"
+    "email": "seashells.edu@gmail.com",
+    "url": "https://github.com/ReadingRacerTechnologyFoundation/PocketSphinxForUnity"
   },
   "license": "BSD-2-Clause",
   "documentationUrl": "https://github.com/ReadingRacerTechnologyFoundation/PocketSphinxForUnity/blob/main/README.md",
-  "licensesUrl": "https://github.com/ReadingRacerTechnologyFoundation/PocketSphinxForUnity/blob/main/LICENSE.txt",
   "samples": [
     {
       "displayName": "Sample Scenes",
-      "description": "Sample Scenes for how to recognize words and sentences",
+      "description": "Sample Scenes for how to recognize single words, sentences and a Text-To-Speech example.",
       "path": "Samples~/SampleScenes"
     }
   ]
