@@ -113,9 +113,9 @@ Expand the Samples drop-down section in the package details panel on the right.
 
 Click the Import button next to Sample Scenes.
 
-Once imported, you can find the fully editable scenes and scripts inside your project's `Assets/Samples/PocketSphinx For Unity/[Version]/Sample Scenes/` folder.
+Once imported, you can find the editable scenes inside your project's `Assets/Samples/PocketSphinx For Unity/[Version]/Sample Scenes/` folder. The scripts, prefab, image and dictionary the scenes use stay inside the package, in its `SampleRes` folder.
 
-**Otherwise**, if you cloned the repository, you can find the samples inside of `Packages/com.readingracer.ps-unity/Samples`
+**Otherwise**, if you cloned the repository, the sample scenes are in `Packages/com.readingracer.ps-unity/Samples~/SampleScenes`, and their scripts and assets are in `Packages/com.readingracer.ps-unity/SampleRes`
 
 #### RecognizeSentence.scene
 
@@ -141,7 +141,7 @@ A single word or a whole sentence is spoken aloud
 
 A pronunciation dictionary can control how words are spoken, or the text can be passed straight to the device's speech engine
 
-The sample dictionary is `Resources/tts_sample_dict.txt` inside the sample. Each line holds a word followed by its pronunciation.
+The sample dictionary is `SampleRes/Resources/tts_sample_dict.txt` inside the package. Each line holds a word followed by its pronunciation.
 
 #### 🧠 Speech Recognition Models
 
@@ -171,7 +171,7 @@ PocketSphinx — BSD-2-Clause License
 
 SphinxBase — BSD-2-Clause License
 
-Full attribution and license details are available in THIRD_PARTY_LICENSES.txt, or Third Party Notices.md inside the package.
+Full attribution and license details are available in THIRD_PARTY_LICENSES.txt, at the repository root and inside the package.
 
 ## ⚖️ Disclaimer & Affiliation
 * No Affiliation: This project is not officially affiliated with, endorsed by, or sponsored by Carnegie Mellon University (CMU) or the CMU Sphinx development team.
@@ -198,7 +198,7 @@ Some files exist twice: once at the repository root for GitHub readers, and once
 |---|---|
 | `README.md` | `README.md` |
 | `LICENSE.txt` | `LICENSE.md` |
-| `THIRD_PARTY_LICENSES.txt` | `Third Party Notices.md` |
+| `THIRD_PARTY_LICENSES.txt` | `THIRD_PARTY_LICENSES.txt` |
 
 # 🌐 Reading Racer Technology Foundation
 PocketSphinxForUnity was originally developed to support speech recognition features

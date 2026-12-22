@@ -46,7 +46,7 @@ This code passed through several hands before reaching this project:
 
 1. Letter-to-sound rules from "Automatic Translation of English Text to
    Phonetics by Means of Letter-to-Sound Rules", NRL Report 7948, by
-   H. S. Elovitz, R. Johnson, A. McHugh and J. E. Shore, Naval Research
+   H. S. Elovitz, R. W. Johnson, A. McHugh and J. E. Shore, Naval Research
    Laboratory, Washington, D.C., January 21, 1976 (NTIS document AD/A021 929).
    Believed to be a work of the United States Government and in the public
    domain.

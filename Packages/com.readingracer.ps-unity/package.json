@@ -2,11 +2,13 @@
   "name": "com.readingracer.ps-unity",
   "version": "1.0.0",
   "displayName": "PocketSphinx For Unity",
-  "description": "Fast speech recognition that doesn't require an internet connection using\nCarnegie Mellon's PocketSphinx. \nGet Samples via the samples tab in Unity Package Manager to learn how to use it or\ngo to the Samples folder if you have the package localized.\n Also include a multi-platform text to speech library",
+  "description": "Fast speech recognition that doesn't require an internet connection using\nCarnegie Mellon's PocketSphinx. \nGet Samples via the samples tab in Unity Package Manager to learn how to use it or\ngo to the Samples~ folder if you have the package localized.\n Also include a multi-platform text to speech library",
   "unity": "6000.3",
   "unityRelease": "17f1",
   "dependencies": {
-    "com.unity.ugui": "2.0.0"
+    "com.unity.ugui": "2.0.0",
+    "com.unity.test-framework": "1.6.0",
+    "com.unity.ext.nunit": "2.0.5"
   },
   "author": {
     "name": "Reading Racer Technology Foundation",
@@ -20,7 +22,7 @@
     {
       "displayName": "Sample Scenes",
       "description": "Sample Scenes for how to recognize words and sentences",
-      "path": "Samples/SampleScenes"
+      "path": "Samples~/SampleScenes"
     }
   ]
 }

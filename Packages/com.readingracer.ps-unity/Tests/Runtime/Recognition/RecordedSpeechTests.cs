@@ -59,7 +59,6 @@ namespace Rrtf.Tests
 		public void OneTimeTearDown()
 		{
 			RecognitionTestData.DestroyWorker();
-			SpeechRecognizer.UseMicrophone = true;
 		}
 
 		private RecognitionTestData.Result Recognize(string fileName, string sentence, int startIndex = 0, bool isCloze = false)

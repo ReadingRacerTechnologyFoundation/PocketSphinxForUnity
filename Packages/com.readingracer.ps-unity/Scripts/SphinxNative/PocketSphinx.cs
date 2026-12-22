@@ -72,9 +72,9 @@ namespace Rrtf.Sphinx.SphinxNative
 		/**
          * Initialize the decoder from a configuration object.
          *
-         * @note The decoder retains ownership of the pointer
-         * <code>config</code>, so you must not attempt to free it manually.
-         * If you wish to reuse it elsewhere, call cmd_ln_retain() on it.
+         * @note The decoder retains its own reference to <code>config</code>.
+         * The caller still owns its reference and must free it with
+         * cmd_ln_free_r() when done. SpeechConfig does this in its finalizer.
          *
          * @param config a command-line structure, as created by
          * cmd_ln_parse_r() or cmd_ln_parse_file_r().
@@ -93,9 +93,9 @@ namespace Rrtf.Sphinx.SphinxNative
          * or other configuration without creating an entirely new decoding
          * object.
          *
-         * @note The decoder retains ownership of the pointer
-         * <code>config</code>, so you must not attempt to free it manually.
-         * If you wish to reuse it elsewhere, call cmd_ln_retain() on it.
+         * @note The decoder retains its own reference to <code>config</code>.
+         * The caller still owns its reference and must free it with
+         * cmd_ln_free_r() when done. SpeechConfig does this in its finalizer.
          *
          * @param ps Decoder.
          * @param config An optional new configuration to use.  If this is

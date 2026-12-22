@@ -101,10 +101,13 @@ namespace Rrtf.Sphinx
 		private static RecognitionWorker worker;
 
 		/// <summary>
-		/// Tests set this to false so the worker never starts the mic. Audio then only comes from ProcessAudio.
-		/// Must be set before the worker's Start runs.
+		/// For tests: stops the worker from ever starting the mic, so audio only comes from ProcessAudio.
+		/// Call it right after creating the recognizer, before the worker's Start runs on the next frame.
 		/// </summary>
-		internal static bool UseMicrophone = true;
+		internal void DisableMicrophoneForTesting()
+		{
+			SpeechRecognizer.worker.UseMicrophone = false;
+		}
 
 		// example thresholds
 //		private double highRMSLevel = 400.0; // tuned by hand 
@@ -488,6 +491,11 @@ namespace Rrtf.Sphinx
 		{
 			public bool IsDecoding {get; private set;}
 			public const int CLIP_LENGTH = 3;
+
+			/// <summary>
+			/// Tests set this to false so Start never starts the mic. See DisableMicrophoneForTesting
+			/// </summary>
+			public bool UseMicrophone { get; set; } = true;
 
 			/// <summary>
 			/// Speech event. Used by the Speech Recognizer to call SpeechEventHandlers

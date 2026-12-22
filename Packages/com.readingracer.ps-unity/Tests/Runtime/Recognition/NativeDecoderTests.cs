@@ -53,7 +53,6 @@ namespace Rrtf.Tests
 		public void OneTimeTearDown()
 		{
 			RecognitionTestData.DestroyWorker();
-			SpeechRecognizer.UseMicrophone = true;
 		}
 
 		#region model paths

@@ -88,28 +88,29 @@ namespace Rrtf.Tests
 		/// The same settings as the samples' CreateConfig, using the acoustic model InitModelPaths picked
 		/// </summary>
 		/// <param name="configure">extra SpeechConfig settings, applied last</param>
-		public static SpeechConfig CreateConfig(Action configure = null)
+		public static SpeechConfig CreateConfig(Action<SpeechConfig.Builder> configure = null)
 		{
 			RequireModelData();
 
-			SpeechConfig.ResetSettings();
-			SpeechConfig.SetDictionary(InitModelPaths.DictionaryPath);
-			SpeechConfig.SetAcousticModel(InitModelPaths.AccousticModelFolder);
-			SpeechConfig.SetFloat("-vad_threshold", 2.0f);
-			SpeechConfig.SetBoolean("-remove_silence", true);
-			SpeechConfig.SetFloat("-fillprob", 1e-3f);
-			configure?.Invoke();
-			return SpeechConfig.GenerateConfigWithCurrentSettings();
+			SpeechConfig.Builder builder = new SpeechConfig.Builder()
+				.SetDictionary(InitModelPaths.DictionaryPath)
+				.SetAcousticModel(InitModelPaths.AccousticModelFolder)
+				.SetFloat("-vad_threshold", 2.0f)
+				.SetBoolean("-remove_silence", true)
+				.SetFloat("-fillprob", 1e-3f);
+			configure?.Invoke(builder);
+			return builder.Build();
 		}
 
 		/// <summary>
 		/// Creates a recognizer that never starts the mic. Audio only comes from SpeechRecognizer.ProcessAudio
 		/// </summary>
 		/// <param name="configure">extra SpeechConfig settings, applied last</param>
-		public static BasicFSGRecognizer CreateRecognizer(Action configure = null)
+		public static BasicFSGRecognizer CreateRecognizer(Action<SpeechConfig.Builder> configure = null)
 		{
-			SpeechRecognizer.UseMicrophone = false;
-			return new BasicFSGRecognizer(InitModelPaths.DefaultLanguageModelWeight, CreateConfig(configure));
+			BasicFSGRecognizer recognizer = new BasicFSGRecognizer(InitModelPaths.DefaultLanguageModelWeight, CreateConfig(configure));
+			recognizer.DisableMicrophoneForTesting();
+			return recognizer;
 		}
 
 		/// <summary>

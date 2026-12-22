@@ -52,7 +52,7 @@ To run: Windows 10 version 1803 or later, with a US English voice installed (Win
    - configures and builds a 64-bit Release DLL in `build/`.
    - copies `build/Release/RrtfTTS.dll` to `../Plugins/Windows/RrtfTTS.dll`, replacing the old one.
 
-3. Reopen Unity and test with the TTS sample scene (`Samples/SampleScenes/TTS.unity`).
+3. Reopen Unity and test with the TTS sample scene (`Samples~/SampleScenes/TTS.unity`).
 
 The `build/` folder is git-ignored. Delete it if a build gets into a bad state, for example after moving this folder. CMake records full paths, so a moved `build/` folder won't work.
 

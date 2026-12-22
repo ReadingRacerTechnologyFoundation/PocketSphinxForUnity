@@ -91,12 +91,28 @@ namespace Rrtf
 
 		private int _LastRecordedPos = 0;
 		private AudioClip _Clip;
+		private int _clipLengthSec;
+		private bool _hasLoggedMissingClip = false;
 		private static MicController _Me;
 		private float _maxVolumeSamplesSeconds = 0.25f;
 
 		public const int SAMPLE_RATE = 16000;
 		private const string NAME = "MIC_CONTROLLER";
 		private static string _preferedDevice = null;
+
+#if UNITY_EDITOR
+		/// <summary>
+		/// With domain reload turned off (Enter Play Mode Options), static values survive between play sessions.
+		/// Init replaces a null prefered device with the device it found, so without this the next play session
+		/// would ask for that device by name (or for "error finding device") instead of the default.
+		/// </summary>
+		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+		private static void ResetStaticState()
+		{
+			_Me = null;
+			_preferedDevice = null;
+		}
+#endif
 
 		/// <summary>
 		/// This is a wrapper for Unity's Microphone.Start function. It will always wrap
@@ -112,6 +128,7 @@ namespace Rrtf
 			}
 
 			_Me = (new GameObject(NAME)).AddComponent<MicController>();
+			_Me._clipLengthSec = lengthSec;
 			_Me._Clip = Microphone.Start(_preferedDevice, true, lengthSec, SAMPLE_RATE);
 			//find the default device
 			if (string.IsNullOrEmpty(_preferedDevice))
@@ -148,10 +165,11 @@ namespace Rrtf
 				return;
 			}
 
-			float length = _Me._Clip.length;
 			Microphone.End(_preferedDevice);//the only way this wouldnt be recording is if _Me == null
 			_preferedDevice = name;
-			_Me._Clip = Microphone.Start(_preferedDevice, true, (int)length, SAMPLE_RATE);
+			//uses the stored length, since the clip is null if the mic failed to start
+			_Me._Clip = Microphone.Start(_preferedDevice, true, _Me._clipLengthSec, SAMPLE_RATE);
+			_Me._hasLoggedMissingClip = false;
 			if (string.IsNullOrEmpty(_preferedDevice))
 			{
 				string tempDevice = "error finding device";
@@ -178,7 +196,12 @@ namespace Rrtf
 		{
 			if (_Clip == null)
 			{
-				Debug.Log("clip is null");
+				//logged once instead of every frame. SetPreferedDevice clears this when it starts a new clip
+				if (!_hasLoggedMissingClip)
+				{
+					Debug.LogError("ps-unity: the mic did not start for device '" + _preferedDevice + "'. No audio will be recorded");
+					_hasLoggedMissingClip = true;
+				}
 				return;
 			}
 
@@ -262,15 +285,29 @@ namespace Rrtf
 			}
 		}
 
+		/// <summary>
+		/// Stops the mic and destroys this MicController. Init can be called again right after.
+		/// </summary>
 		public void UnInit()
 		{
-			Microphone.End(null);
-			_Me = null;
+			StopRecording();
+			Destroy(gameObject);
 		}
 
 		void OnDestroy()
 		{
-			UnInit();
+			StopRecording();
+		}
+
+		//stops right away, since Destroy only happens at the end of the frame.
+		//Does nothing if already stopped, so OnDestroy after UnInit doesn't stop a newer MicController's mic
+		private void StopRecording()
+		{
+			if (_Me != this)
+				return;
+
+			Microphone.End(_preferedDevice);
+			_Me = null;
 		}
 	}
 }

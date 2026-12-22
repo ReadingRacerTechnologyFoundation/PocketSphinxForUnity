@@ -49,8 +49,8 @@ namespace Rrtf
 
         public enum ACCOUSTIC_MODELS { ADULT = 0, CHILD = 1 }
 
-        public static int DEFAULT_ADULT_FORGIVENESS = 1;
-        public static int DEFAULT_CHILD_FORGIVENESS = 5;
+        public const int DEFAULT_ADULT_FORGIVENESS = 1;
+        public const int DEFAULT_CHILD_FORGIVENESS = 5;
 
         /// <summary>
         /// Useful if you want to change the LM Weight depending on the use of the child or adult accoustic model
@@ -65,7 +65,8 @@ namespace Rrtf
         }
 
         /// <summary>
-        /// Get or Set the Accoustic Model type. Adult or Child. Will update paths accordingly. ArePathsFixed must be true.
+        /// Get or Set the Accoustic Model type. Adult or Child. Will update paths accordingly.
+        /// Can be set before ArePathsFixed is true. The choice is then applied once the paths are fixed.
         /// </summary>
         public static ACCOUSTIC_MODELS AMChoice
         {
@@ -74,7 +75,8 @@ namespace Rrtf
             {
                 _amchoice = value;
                 UpdateAMFolder();
-                Debug.Log("ps-unity. Updated AM Choice: " + accousticModelFolder);
+                if (!string.IsNullOrEmpty(accousticModelFolder))
+                    Debug.Log("ps-unity. Updated AM Choice: " + accousticModelFolder);
             }
         }
         private static ACCOUSTIC_MODELS _amchoice = ACCOUSTIC_MODELS.ADULT;
@@ -154,6 +156,26 @@ namespace Rrtf
 
 #if UNITY_EDITOR
         /// <summary>
+        /// With domain reload turned off (Enter Play Mode Options), static values survive between play sessions.
+        /// This runs first in every play session and puts everything back to how a fresh domain starts,
+        /// so the previous session's model choice, paths and callbacks (which may point at destroyed objects) don't leak in.
+        /// CorrectPathsForEditor runs after this and fixes the paths again.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            _amchoice = ACCOUSTIC_MODELS.ADULT;
+            ArePathsFixed = false;
+            IsCurrentlyUpdatingPaths = false;
+            modelFolder = null;
+            dictionaryPath = null;
+            accousticModelFolder = null;
+            _modelPathsResource = null;
+            OnPathUpdateProgress = null;
+            OnPathUpdateCompletion = null;
+        }
+
+        /// <summary>
         /// In order to avoid having this in every scene in editor, and having this out of the box in every scene in editor
         /// this will take care of that for editor only
         /// </summary>
@@ -201,27 +223,45 @@ namespace Rrtf
         {
             if (ArePathsFixed || IsCurrentlyUpdatingPaths)
             {
-                Debug.Log("ps-unity: earlyout1");
+                //extraction should only happen once, at startup. Is there more than one InitModelPaths?
+                Debug.LogError("ps-unity: model data was already " + (ArePathsFixed ? "extracted" : "being extracted")
+                               + ". It should only be extracted once. Make sure only one InitModelPaths exists.");
                 OnPathUpdateCompletion?.Invoke(false);
                 return;
             }
 
             IsCurrentlyUpdatingPaths = true;
-            if (_modelPathsResource == null)
+            bool isExtracted = false;
+            try
             {
-                _modelPathsResource = Resources.Load<ModelPaths>(ModelPathsResourcePath);
+                if (_modelPathsResource == null)
+                {
+                    _modelPathsResource = Resources.Load<ModelPaths>(ModelPathsResourcePath);
+                }
+                isExtracted = await Extract(OnPathUpdateProgress);
             }
-            await Extract(OnPathUpdateProgress, OnPathUpdateCompletion);
+            catch (Exception e)
+            {
+                Debug.LogError("ps-unity: model data extraction failed: " + e);
+            }
+            finally
+            {
+                IsCurrentlyUpdatingPaths = false;
+            }
 
-            IsCurrentlyUpdatingPaths = false;
-            SetupCorrectedAssetPaths(Application.temporaryCachePath);
+            //a failed extraction leaves the paths unfixed, so nothing creates a recognizer with missing model files
+            if (isExtracted)
+                SetupCorrectedAssetPaths(Application.temporaryCachePath);
+            //only report completion once the paths are fixed, so listeners can use them right away
+            OnPathUpdateCompletion?.Invoke(isExtracted);
         }
 
         private static void UpdateAMFolder()
         {
-            if (IsCurrentlyUpdatingPaths)
+            //the paths aren't fixed yet. SetupCorrectedAssetPaths calls this again once they are, using the stored choice
+            if (modelFolder == null)
             {
-                Debug.LogError("ps-unity: can't change accoustic model if android is currently copying folder data");
+                Debug.LogWarning("ps-unity. AM Choice set to " + _amchoice + " before the paths were fixed. It will be applied once they are");
                 return;
             }
 
@@ -240,9 +280,8 @@ namespace Rrtf
         /// Extracts the files from the streaming assets zip indicated in _srcFolder and puts them into a temp folder indicated by TargetDirectory
         /// </summary>
         /// <param name="progress">Callback to indicate progress via a 0-100 number</param>
-        /// <param name="onComplete">Callback for when extraction has fully completed. Will set true if successfull</param>
-        /// <returns>true if successful, otherwise false</returns>
-        private async Task<bool> Extract(Action<float> progress, Action<bool> onComplete)
+        /// <returns>true if every file was copied. Stops and returns false at the first file that fails</returns>
+        private async Task<bool> Extract(Action<float> progress)
         {
             Debug.Log("ps-unity: extract");
             string srcRoot = Path.Combine(Application.streamingAssetsPath, _modelPathsResource.ModelFolderRoot);
@@ -277,7 +316,9 @@ namespace Rrtf
                     Debug.Log("ps-unity: sendRequestEnd");
                     if (req.result != UnityWebRequest.Result.Success)
                     {
+                        //stop at the first failure. The model data is incomplete and PocketSphinx would crash using it
                         Debug.LogError($"ps-unity: Extraction failed for asset {file}: {req.error}");
+                        return false;
                     }
                 }
 
@@ -286,7 +327,6 @@ namespace Rrtf
             }
 
             Debug.Log("ps-unity: finishedrecurse");
-            onComplete?.Invoke(true);
             return true;
         }
     }

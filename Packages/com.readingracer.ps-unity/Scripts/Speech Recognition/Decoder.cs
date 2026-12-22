@@ -38,12 +38,14 @@ namespace Rrtf.Sphinx
 
 		/// <summary>
 		/// Initializes a new instance of the <see cref="Sphinx.Decoder"/> class.
-		/// use SpeechConfig to generate a new conifuration
+		/// use SpeechConfig.Builder to generate a new conifuration
 		/// </summary>
-		/// <param name="config">Config.</param>
+		/// <param name="config">Config. The decoder keeps its own reference to it.</param>
 		public Decoder(SpeechConfig config)
 		{
 			this.decoder = PocketSphinx.ps_initialize(config.Config);
+			//keeps the config from being finalized and freed before ps_init retains it
+			GC.KeepAlive(config);
 		}
 
 		/// <summary>
@@ -52,7 +54,10 @@ namespace Rrtf.Sphinx
 		/// <param name="newConfig">New config.</param>
 		public bool Reinitialize(SpeechConfig newConfig)
 		{
-			return PocketSphinx.ps_reinit(decoder, newConfig.Config);
+			bool isOk = PocketSphinx.ps_reinit(decoder, newConfig.Config);
+			//keeps the config from being finalized and freed before ps_reinit retains it
+			GC.KeepAlive(newConfig);
+			return isOk;
 		}
 
 		/// <summary>

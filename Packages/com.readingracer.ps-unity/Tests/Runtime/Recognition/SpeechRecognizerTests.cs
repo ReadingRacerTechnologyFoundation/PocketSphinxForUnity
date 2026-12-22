@@ -44,7 +44,7 @@ namespace Rrtf.Tests
 			// a new decoder every test: the decoder's noise normalization (CMN) carries over from one recording to the next,
 			// so a shared decoder would make results depend on test order.
 			// keyword spotting only hears anything with a low threshold
-			_recognizer = RecognitionTestData.CreateRecognizer(() => SpeechConfig.SetKeywordThreshold(1e-20f));
+			_recognizer = RecognitionTestData.CreateRecognizer(builder => builder.SetKeywordThreshold(1e-20f));
 		}
 
 		[TearDown]
@@ -57,7 +57,6 @@ namespace Rrtf.Tests
 		public void OneTimeTearDown()
 		{
 			RecognitionTestData.DestroyWorker();
-			SpeechRecognizer.UseMicrophone = true;
 		}
 
 		#region construction
@@ -113,7 +112,7 @@ namespace Rrtf.Tests
 		[Test]
 		public void Reinitialize_KeepsWorking()
 		{
-			Assert.That(_recognizer.Reinitialize(RecognitionTestData.CreateConfig(() => SpeechConfig.SetKeywordThreshold(1e-20f))), Is.True);
+			Assert.That(_recognizer.Reinitialize(RecognitionTestData.CreateConfig(builder => builder.SetKeywordThreshold(1e-20f))), Is.True);
 
 			RecognitionTestData.Result result = RecognitionTestData.Recognize(_recognizer, "01_full_sentence.wav", BARN_SENTENCE);
 			Assert.That(result.ProgressFrom(0, RecognitionTestData.BARN_SECOND_THE), Is.EqualTo(8), result.ToString());
@@ -125,14 +124,14 @@ namespace Rrtf.Tests
 		[Test]
 		public void Constructor_WrongSampleRate_Throws()
 		{
-			Assert.That(() => RecognitionTestData.CreateRecognizer(() => SpeechConfig.SetSampleRate(8000)), Throws.ArgumentException);
+			Assert.That(() => RecognitionTestData.CreateRecognizer(builder => builder.SetSampleRate(8000)), Throws.ArgumentException);
 		}
 
 		[Test]
 		public void Reinitialize_WrongSampleRate_ReturnsFalseAndKeepsWorking()
 		{
 			LogAssert.Expect(LogType.Error, new Regex("sample rate"));
-			Assert.That(_recognizer.Reinitialize(RecognitionTestData.CreateConfig(() => SpeechConfig.SetSampleRate(8000))), Is.False);
+			Assert.That(_recognizer.Reinitialize(RecognitionTestData.CreateConfig(builder => builder.SetSampleRate(8000))), Is.False);
 
 			RecognitionTestData.Result result = RecognitionTestData.Recognize(_recognizer, "01_full_sentence.wav", BARN_SENTENCE);
 			Assert.That(result.ProgressFrom(0, RecognitionTestData.BARN_SECOND_THE), Is.EqualTo(8), result.ToString());

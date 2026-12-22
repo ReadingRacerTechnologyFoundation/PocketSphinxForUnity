@@ -62,7 +62,6 @@ namespace Rrtf.Tests
 		public void OneTimeTearDown()
 		{
 			RecognitionTestData.DestroyWorker();
-			SpeechRecognizer.UseMicrophone = true;
 		}
 
 		private ps_decoder_t Raw => _recognizer.DecoderForTesting.RawDecoder;

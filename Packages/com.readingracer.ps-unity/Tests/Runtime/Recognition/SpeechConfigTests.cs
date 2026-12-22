@@ -33,42 +33,34 @@ namespace Rrtf.Tests
 		public IEnumerator SetUp()
 		{
 			yield return RecognitionTestData.WaitForModelPaths();
-			SpeechConfig.ResetSettings();
-		}
-
-		[TearDown]
-		public void TearDown()
-		{
-			SpeechConfig.ResetSettings();
 		}
 
 		[Test]
 		public void SampleRate_DefaultsTo16000()
 		{
-			Assert.That(SpeechConfig.GenerateConfigWithCurrentSettings().GetSampleRate(), Is.EqualTo(16000));
+			Assert.That(new SpeechConfig.Builder().Build().GetSampleRate(), Is.EqualTo(16000));
 		}
 
 		[Test]
 		public void SampleRate_RoundTrips()
 		{
-			SpeechConfig.SetSampleRate(8000);
-			Assert.That(SpeechConfig.GenerateConfigWithCurrentSettings().GetSampleRate(), Is.EqualTo(8000));
+			Assert.That(new SpeechConfig.Builder().SetSampleRate(8000).Build().GetSampleRate(), Is.EqualTo(8000));
 		}
 
 		[Test]
 		public void String_RoundTrips()
 		{
-			SpeechConfig.SetString("-rawlogdir", "some/folder");
-			Assert.That(SpeechConfig.GenerateConfigWithCurrentSettings().GetString("-rawlogdir"), Is.EqualTo("some/folder"));
+			Assert.That(new SpeechConfig.Builder().SetString("-rawlogdir", "some/folder").Build().GetString("-rawlogdir"), Is.EqualTo("some/folder"));
 		}
 
 		[Test]
 		public void ModelPaths_RoundTrip()
 		{
 			RecognitionTestData.RequireModelData();
-			SpeechConfig.SetDictionary(InitModelPaths.DictionaryPath);
-			SpeechConfig.SetAcousticModel(InitModelPaths.AccousticModelFolder);
-			SpeechConfig config = SpeechConfig.GenerateConfigWithCurrentSettings();
+			SpeechConfig config = new SpeechConfig.Builder()
+				.SetDictionary(InitModelPaths.DictionaryPath)
+				.SetAcousticModel(InitModelPaths.AccousticModelFolder)
+				.Build();
 
 			Assert.That(config.GetString("-dict"), Is.EqualTo(InitModelPaths.DictionaryPath));
 			Assert.That(config.GetString("-hmm"), Is.EqualTo(InitModelPaths.AccousticModelFolder));
@@ -80,8 +72,7 @@ namespace Rrtf.Tests
 		[TestCase(int.MaxValue)]
 		public void Integer_RoundTrips(int value)
 		{
-			SpeechConfig.SetInteger("-maxwpf", value);
-			Assert.That(SpeechConfig.GenerateConfigWithCurrentSettings().GetInteger("-maxwpf"), Is.EqualTo(value));
+			Assert.That(new SpeechConfig.Builder().SetInteger("-maxwpf", value).Build().GetInteger("-maxwpf"), Is.EqualTo(value));
 		}
 
 		[TestCase(2.5f)]
@@ -90,8 +81,7 @@ namespace Rrtf.Tests
 		[TestCase(1e-20f)]
 		public void Float_RoundTrips(float value)
 		{
-			SpeechConfig.SetFloat("-vad_threshold", value);
-			Assert.That(SpeechConfig.GenerateConfigWithCurrentSettings().GetFloat("-vad_threshold"), Is.EqualTo(value).Within(System.Math.Abs(value) * 1e-6f));
+			Assert.That(new SpeechConfig.Builder().SetFloat("-vad_threshold", value).Build().GetFloat("-vad_threshold"), Is.EqualTo(value).Within(System.Math.Abs(value) * 1e-6f));
 		}
 
 		[TestCase("-remove_silence", true)]
@@ -100,35 +90,58 @@ namespace Rrtf.Tests
 		[TestCase("-bestpath", false)]
 		public void Boolean_RoundTrips(string key, bool value)
 		{
-			SpeechConfig.SetBoolean(key, value);
-			Assert.That(SpeechConfig.GenerateConfigWithCurrentSettings().GetBoolean(key), Is.EqualTo(value));
+			Assert.That(new SpeechConfig.Builder().SetBoolean(key, value).Build().GetBoolean(key), Is.EqualTo(value));
 		}
 
 		[Test]
 		public void KeywordThreshold_RoundTrips()
 		{
-			SpeechConfig.SetKeywordThreshold(1e-20f);
-			Assert.That(SpeechConfig.GenerateConfigWithCurrentSettings().GetFloat("-kws_threshold"), Is.EqualTo(1e-20f).Within(1e-26f));
+			Assert.That(new SpeechConfig.Builder().SetKeywordThreshold(1e-20f).Build().GetFloat("-kws_threshold"), Is.EqualTo(1e-20f).Within(1e-26f));
 		}
 
 		[Test]
-		public void GenerateConfig_StartsTheNextConfigFresh()
+		public void Builders_AreIndependent()
 		{
-			SpeechConfig.SetInteger("-maxwpf", 12345);
-			SpeechConfig first = SpeechConfig.GenerateConfigWithCurrentSettings();
-			SpeechConfig second = SpeechConfig.GenerateConfigWithCurrentSettings();
+			SpeechConfig first = new SpeechConfig.Builder().SetInteger("-maxwpf", 12345).Build();
+			SpeechConfig second = new SpeechConfig.Builder().Build();
 
 			Assert.That(first.GetInteger("-maxwpf"), Is.EqualTo(12345));
 			Assert.That(second.GetInteger("-maxwpf"), Is.Not.EqualTo(12345));
 		}
 
 		[Test]
-		public void UseFileSettings_ReadsTheFile()
+		public void Build_CanOnlyBeCalledOnce()
+		{
+			SpeechConfig.Builder builder = new SpeechConfig.Builder();
+			builder.Build();
+
+			Assert.That(() => builder.Build(), Throws.InvalidOperationException);
+			Assert.That(() => builder.SetInteger("-maxwpf", 1), Throws.InvalidOperationException);
+		}
+
+		/// <summary>
+		/// Configs and unbuilt builders are freed by their finalizers. Collecting them must not crash,
+		/// and a config must stay readable after the builder that made it is collected.
+		/// </summary>
+		[Test]
+		public void Finalizers_FreeConfigsSafely()
+		{
+			new SpeechConfig.Builder().SetInteger("-maxwpf", 1);
+			new SpeechConfig.Builder().Build();
+			SpeechConfig kept = new SpeechConfig.Builder().SetInteger("-maxwpf", 42).Build();
+
+			System.GC.Collect();
+			System.GC.WaitForPendingFinalizers();
+
+			Assert.That(kept.GetInteger("-maxwpf"), Is.EqualTo(42));
+		}
+
+		[Test]
+		public void FromFile_ReadsTheFile()
 		{
 			string path = RecognitionTestData.WriteTempFile(".cfg", "-vad_threshold 3.5\n-maxwpf 7\n-bestpath no\n");
 
-			SpeechConfig.UseFileSettings(path);
-			SpeechConfig config = SpeechConfig.GenerateConfigWithCurrentSettings();
+			SpeechConfig config = SpeechConfig.Builder.FromFile(path).Build();
 
 			Assert.That(config.GetFloat("-vad_threshold"), Is.EqualTo(3.5f).Within(1e-6f));
 			Assert.That(config.GetInteger("-maxwpf"), Is.EqualTo(7));
@@ -186,8 +199,7 @@ namespace Rrtf.Tests
 			string path = Application.persistentDataPath + "/" + folder + "/";
 			try
 			{
-				SpeechConfig.CreateRawLog(folder);
-				Assert.That(SpeechConfig.GenerateConfigWithCurrentSettings().GetString("-rawlogdir"), Is.EqualTo(path));
+				Assert.That(new SpeechConfig.Builder().CreateRawLog(folder).Build().GetString("-rawlogdir"), Is.EqualTo(path));
 			}
 			finally
 			{

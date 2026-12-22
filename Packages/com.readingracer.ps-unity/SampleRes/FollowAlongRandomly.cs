@@ -161,16 +161,17 @@ namespace Rrtf.Samples
 			const float VAD_THRESHOLD = 2.0f;
 			const float FILL_PROB = 1e-3f;
 			const bool IS_REMOVING_SILENCE = true;
-			SpeechConfig.SetDictionary(InitModelPaths.DictionaryPath);
-			SpeechConfig.SetAcousticModel(InitModelPaths.AccousticModelFolder);
-			SpeechConfig.SetFloat("-vad_threshold", VAD_THRESHOLD);
-			SpeechConfig.SetBoolean("-remove_silence", IS_REMOVING_SILENCE);
-			SpeechConfig.SetFloat("-fillprob", FILL_PROB);
+			SpeechConfig.Builder builder = new SpeechConfig.Builder()
+				.SetDictionary(InitModelPaths.DictionaryPath)
+				.SetAcousticModel(InitModelPaths.AccousticModelFolder)
+				.SetFloat("-vad_threshold", VAD_THRESHOLD)
+				.SetBoolean("-remove_silence", IS_REMOVING_SILENCE)
+				.SetFloat("-fillprob", FILL_PROB);
 			#if UNITY_STANDALONE_WIN || UNITY_STANDALONE_MAC
-				SpeechConfig.CreateLogFile(); //I prefer to check the unity log instead in editor
+				builder.CreateLogFile(); //I prefer to check the unity log instead in editor
 			#endif
 
-			return SpeechConfig.GenerateConfigWithCurrentSettings();
+			return builder.Build();
 		}
 
 	}
